@@ -1,0 +1,10 @@
+.unlock
+*.bak
+*.bak-*
+.credentials.json
+settings.local.json
+agent-logs/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.log

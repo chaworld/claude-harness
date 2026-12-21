@@ -1,0 +1,7 @@
+{
+ "_doc": "port -> owner; 新埠要先登錄",
+ "ports": {
+  "8080": "scripts/tests/test-code-test-se-snapshot.ps1:200",
+  "8900": "scripts/harness/tests/test_hx.py:121"
+ }
+}

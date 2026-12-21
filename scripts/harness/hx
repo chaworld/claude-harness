@@ -1,0 +1,6 @@
+#!/bin/sh
+# hx 捷徑(Git Bash / Linux)。Windows 用主機 Python;其他平台用 PATH 上的 python3。
+here=$(cd "$(dirname "$0")" && pwd)
+py="C:/Users/USER/AppData/Local/Programs/Python/Python312/python.exe"
+[ -x "$py" ] || py=python3
+exec "$py" -S -X utf8 "$here/hx.py" "$@"

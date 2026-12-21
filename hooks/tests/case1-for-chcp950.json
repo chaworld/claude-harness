@@ -1,0 +1,5 @@
+{
+  "hook_event_name": "Stop",
+  "last_assistant_message": "這是雜訊第一行，描述進度細節。\n這是雜訊第二行，繼續鋪陳過程。\n這是雜訊第三行，還在講背景。\n〔LINE〕✅ 體操辨識上線，verifier PASS(10/10)",
+  "cwd": "C:\\Users\\USER\\Desktop"
+}

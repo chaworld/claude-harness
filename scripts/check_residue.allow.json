@@ -1,0 +1,12 @@
+[
+  {
+    "check": "residue-file",
+    "path": "settings.json.bak-2026-12-02*",
+    "reason": "回滾用備份;apply 會把它搬到 backups\\"
+  },
+  {
+    "check": "unmounted-hook",
+    "path": "hooks/claim-guard.ps1",
+    "reason": "claim-guard 去留要等 docs\\designs\\2026-12-01-loop-eval.md E1 的人工標註"
+  }
+]

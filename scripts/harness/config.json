@@ -1,0 +1,13 @@
+{
+  "_doc": "hx 設定。include/exclude 為 repo 相對、fnmatch 樣式(* 可跨越 /)。",
+  "host_roots": ["C:\\Users\\USER\\.claude"],
+  "include": ["hooks/*", "scripts/*", "agents/*", "harness/*", ".claude/*", "settings.json", "statusline.py", "CLAUDE.md", "AGENTS.md", "mods/*", "output-styles/*"],
+  "exclude": ["scripts/gemini-yt/archive/*", "scripts/gemini-yt/profile/*", "*/__pycache__/*", "hooks/agentlog/tests/logs/*", "*.log", "harness/41-lessons-archive.md", "*/fixtures/*"],
+  "py_paths": ["scripts", "hooks", "hooks/memory", "scripts/harness"],
+  "optional_modules": [],
+  "budget": {"lines": 15, "tokens": 250},
+  "test_workers": 6,
+  "test_timeout_s": 600,
+  "test_serial": [],
+  "test_skip": []
+}

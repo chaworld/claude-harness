@@ -1,0 +1,6 @@
+{
+  "寫法檢查": "ruff check .",
+  "型別檢查": "mypy src",
+  "測試": "pytest -q",
+  "覆蓋率": "pytest --cov=src --cov-fail-under=70 -q"
+}

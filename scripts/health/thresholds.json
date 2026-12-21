@@ -1,0 +1,22 @@
+{
+  "claude_md_bytes": 8000,
+  "memory_index_lines": 40,
+  "skill_listing_chars": 20000,
+  "first_turn_tokens": 74000,
+  "lessons_lines": 300,
+  "harness_file_bytes": 15000,
+  "unused_skills": 5,
+  "subagents_per_session": 2,
+  "hook_procs_per_bash": 2,
+  "stop_hooks": 3,
+  "log_bytes": 1048576,
+  "bak_files": 3,
+  "main_ctx_median_opus": 170000,
+  "general_purpose_dispatches": 40,
+  "non_sonnet_verifier_dispatches": 5,
+  "stale_proposals": 0,
+  "rule_audit_failed": 0,
+  "rule_premise_flags": 0,
+  "unregistered_guard_hits": 0,
+  "rule_weekly_hits": 50
+}

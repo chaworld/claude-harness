@@ -1,0 +1,540 @@
+{
+  "_說明": "從 settings.json 抽出的 hooks 區塊,掛載對照見 harness/hook-map.md",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\agentlog\\agentlog.py",
+              "--event",
+              "session_start"
+            ],
+            "timeout": 15,
+            "statusMessage": "agent-logs 補掃"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\leftover_process_hook.py",
+              "-Mode",
+              "Start"
+            ],
+            "timeout": 15,
+            "statusMessage": "leftover-process 快照"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-File",
+              "C:\\Users\\USER\\.claude\\hooks\\hook-health-check.ps1"
+            ],
+            "timeout": 15,
+            "statusMessage": "hook 健檢"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\memory\\progress_hook.py",
+              "--event",
+              "session-start"
+            ],
+            "timeout": 10,
+            "statusMessage": "進度檔注入"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\memory\\recall_hook.py"
+            ],
+            "timeout": 10,
+            "statusMessage": "記憶回想"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\harness_guard.py"
+            ],
+            "timeout": 15,
+            "statusMessage": "harness-guard"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\secret_guard.py"
+            ],
+            "timeout": 15,
+            "statusMessage": "secret-guard"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\agent_model_guard.py"
+            ],
+            "timeout": 15,
+            "statusMessage": "agent-model-guard"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\repeat_mistake_hook.py",
+              "-Mode",
+              "Unlock"
+            ],
+            "timeout": 15,
+            "statusMessage": "repeat-mistake unlock"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\bgtask\\stdin_guard.py"
+            ],
+            "timeout": 10,
+            "statusMessage": "stdin-guard"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\pitfall_guard.py",
+              "pre"
+            ],
+            "timeout": 15,
+            "statusMessage": "pitfall-guard pre"
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\lessons_inject_hook.py"
+            ],
+            "timeout": 15,
+            "statusMessage": "lessons-inject"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-File",
+              "C:\\Users\\USER\\.claude\\hooks\\lessons-id-hook.ps1"
+            ],
+            "if": "Edit(*41-lessons.md)",
+            "timeout": 20,
+            "statusMessage": "lessons-id-check"
+          }
+        ]
+      },
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-File",
+              "C:\\Users\\USER\\.claude\\hooks\\lessons-id-hook.ps1"
+            ],
+            "if": "Write(*41-lessons.md)",
+            "timeout": 20,
+            "statusMessage": "lessons-id-check"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-File",
+              "C:\\Users\\USER\\.claude\\hooks\\lessons-id-hook.ps1"
+            ],
+            "if": "Bash(*41-lessons.md*)",
+            "timeout": 20,
+            "statusMessage": "lessons-id-check"
+          }
+        ]
+      },
+      {
+        "matcher": "PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-File",
+              "C:\\Users\\USER\\.claude\\hooks\\lessons-id-hook.ps1"
+            ],
+            "if": "PowerShell(*41-lessons.md*)",
+            "timeout": 20,
+            "statusMessage": "lessons-id-check"
+          }
+        ]
+      },
+      {
+        "matcher": "Write|Edit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\char_integrity_hook.py"
+            ],
+            "timeout": 15,
+            "statusMessage": "char-integrity"
+          }
+        ]
+      },
+      {
+        "matcher": "Read|mcp__qmd__get|mcp__qmd__multi_get",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\memory\\read_hook.py"
+            ],
+            "timeout": 10,
+            "statusMessage": "記憶時效"
+          }
+        ]
+      },
+      {
+        "matcher": "Agent|Task|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\memory\\progress_hook.py",
+              "--event",
+              "post-tool"
+            ],
+            "timeout": 10,
+            "statusMessage": "進度檔檢查"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\pitfall_guard.py",
+              "post"
+            ],
+            "timeout": 15,
+            "statusMessage": "pitfall-guard post"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\leftover_process_hook.py",
+              "-Mode",
+              "Stop"
+            ],
+            "timeout": 20,
+            "statusMessage": "leftover-process 檢查"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\repeat_mistake_hook.py",
+              "-Mode",
+              "Bang"
+            ],
+            "timeout": 15,
+            "statusMessage": "repeat-mistake bang"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-File",
+              "C:\\Users\\USER\\.claude\\hooks\\notify-phone.ps1"
+            ],
+            "timeout": 30,
+            "async": true,
+            "statusMessage": "LINE 推播"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\agentlog\\agentlog.py",
+              "--event",
+              "stop"
+            ],
+            "timeout": 20,
+            "statusMessage": "agent-logs 決策紀錄"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\bgtask\\bg_watch.py"
+            ],
+            "timeout": 10800,
+            "statusMessage": "bg-watch",
+            "async": true,
+            "asyncRewake": true
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\done_gate.py"
+            ],
+            "timeout": 15,
+            "statusMessage": "done-gate"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\pitfall_guard.py",
+              "stop"
+            ],
+            "timeout": 20,
+            "statusMessage": "pitfall-guard stop"
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-File",
+              "C:\\Users\\USER\\.claude\\hooks\\notify-phone.ps1"
+            ],
+            "timeout": 30,
+            "statusMessage": "LINE 推播"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh",
+            "args": [
+              "-NoProfile",
+              "-File",
+              "C:\\Users\\USER\\.claude\\hooks\\notify-phone.ps1"
+            ],
+            "timeout": 30,
+            "statusMessage": "LINE 推播"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\agentlog\\agentlog.py",
+              "--event",
+              "session_end"
+            ],
+            "timeout": 20
+          }
+        ]
+      }
+    ]
+  }
+}
