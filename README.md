@@ -1,5 +1,9 @@
 # Claude Code Harness(可分享版)
 
+讓 Claude Code 做完會自己驗收、不亂改受保護的檔案、注意不外洩金鑰的一套規則、hooks、子代理和 skills。
+
+A personal Claude Code harness: rules, hooks, subagents and skills that make the agent verify its own work, stay out of protected files and guard secrets.
+
 個人 Claude Code 工作契約、流程規則,以及把規則落地成 loop 的 hooks 與腳本快照。
 不含 `settings.json` 全文、憑證、對話紀錄、踩坑紀錄的條目,以及取自真實對話的測試夾具。
 `hooks/agentlog/README.md` 提到的 `tests/fixtures/` 就是這類夾具,沒有收錄,用到它們的端對端測試在本 repo 無法直接執行。
