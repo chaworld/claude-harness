@@ -109,6 +109,18 @@
             ],
             "timeout": 15,
             "statusMessage": "harness-guard"
+          },
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\plan_card_hook.py"
+            ],
+            "timeout": 10,
+            "statusMessage": "plan-card"
           }
         ]
       },
@@ -197,24 +209,6 @@
             ],
             "timeout": 15,
             "statusMessage": "pitfall-guard pre"
-          }
-        ]
-      }
-    ],
-    "SubagentStart": [
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
-            "args": [
-              "-S",
-              "-X",
-              "utf8",
-              "C:\\Users\\USER\\.claude\\hooks\\lessons_inject_hook.py"
-            ],
-            "timeout": 15,
-            "statusMessage": "lessons-inject"
           }
         ]
       }
@@ -383,24 +377,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
-            "args": [
-              "-S",
-              "-X",
-              "utf8",
-              "C:\\Users\\USER\\.claude\\hooks\\repeat_mistake_hook.py",
-              "-Mode",
-              "Bang"
-            ],
-            "timeout": 15,
-            "statusMessage": "repeat-mistake bang"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
             "command": "pwsh",
             "args": [
               "-NoProfile",
@@ -408,8 +384,8 @@
               "C:\\Users\\USER\\.claude\\hooks\\notify-phone.ps1"
             ],
             "timeout": 30,
-            "async": true,
-            "statusMessage": "LINE 推播"
+            "statusMessage": "LINE 推播",
+            "async": true
           }
         ]
       },
@@ -461,6 +437,38 @@
             ],
             "timeout": 15,
             "statusMessage": "done-gate"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\layout_gate.py"
+            ],
+            "timeout": 15,
+            "statusMessage": "版面檢查"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:\\Users\\USER\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+            "args": [
+              "-S",
+              "-X",
+              "utf8",
+              "C:\\Users\\USER\\.claude\\hooks\\stop_judge.py"
+            ],
+            "timeout": 60,
+            "statusMessage": "收尾檢查"
           }
         ]
       },

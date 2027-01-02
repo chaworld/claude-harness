@@ -11,15 +11,25 @@ SessionStart 一併注入 vault 的 MEMORY.md;專案自己的記憶照常由 Cla
     progress_hook.py --event session-start   # SessionStart startup|resume|clear|compact
     progress_hook.py --event post-tool       # PostToolUse Agent|Task|Write|Edit
 一律 fail-open:任何錯誤都 exit 0、不輸出。
+快速路徑:post-tool 只管派工與寫進 progress 資料夾的檔,原始位元組兩者都沒有就直接結束。
 """
 from __future__ import annotations
 
-import argparse
-import json
 import os
-import re
 import sys
-import time
+
+_RAW: bytes | None = None
+if __name__ == "__main__" and "post-tool" in sys.argv:
+    _RAW = sys.stdin.buffer.read()
+    _DIR = os.path.basename(os.environ.get("MEMORY_HOOK_PROGRESS_DIR") or "progress")
+    if (_DIR.lower().encode("utf-8") not in _RAW.lower() and b'"Agent"' not in _RAW
+            and b'"Task"' not in _RAW and b"\\u" not in _RAW):
+        sys.exit(0)
+
+import argparse  # noqa: E402
+import json  # noqa: E402
+import re  # noqa: E402
+import time  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import memory_common as mc  # noqa: E402
@@ -204,7 +214,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.event not in ("session-start", "post-tool"):
         LOG.error("未知的 --event:%r", a.event)
         return 0
-    data = mc.read_stdin_json()
+    data = mc.read_stdin_json(_RAW)
     if a.event == "session-start":
         on_session_start(data)
     elif data.get("tool_name") in ("Agent", "Task"):

@@ -1,0 +1,11 @@
+{
+ "A1_syntax": 0,
+ "A2_bare_except": 0,
+ "A3_except_pass": 0,
+ "A4_unused_import": 0,
+ "A5_mutable_default": 0,
+ "B1_annotation": 0,
+ "B2_docstring": 0,
+ "B3_line_length": 0,
+ "B4_todo": 0
+}

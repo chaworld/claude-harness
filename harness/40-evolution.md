@@ -10,7 +10,7 @@ STATUS: final
 |---|---|---|
 | **綠區**(直接做,做完在回覆裡講一聲) | ① `41-lessons.md` **append**(絕不改寫/刪除舊條目)② harness/CLAUDE.md 內的**死路徑修正**(檔案確實搬走,僅更新路徑字串,附驗證:新路徑 Test-Path 為真;目標檔受 guard 保護時仍要有 `.unlock`,不用另外提案)③ 純錯字(不改語意) | 動完在回覆中列出改了哪行 |
 | **黃區**(先提案,user 說「好」才動) | ① `10/20/30-*.md` 與 `skills\web-research\` 的內容變更(加減規則、改門檻數字、改模板)② `00-diagnosis.md` 的事實更新 ③ `90-handover.md` 還原手冊變更 ④ 新增 agent 定義,或修改紅區 ④ 以外的既有 agent 定義(`agents\implementer.md`、`agents\codex.md`;`codex-draw` 是 skill,在 `skills\codex-draw\`) ⑤ 修改每日排程 prompt(`scripts\daily-vault-review-prompt.md`)⑥ lessons 蒸餾(§4)⑦ 其他受 harness-guard 保護的 hook 程式與設定檔(§2 判準④;紅區 ③④ 列出的除外) | 用 §3 提案格式;user 同意後請 user 建 `.unlock`(或 user 明說「你直接建」) |
-| **紅區**(user 親自動手,或在對話中明示逐項授權) | ① `CLAUDE.md` ② `settings.json`(含 hooks)③ `hooks\harness_guard.py` ④ `agents\scout.md`、`agents\verifier.md`、`agents\code-test.md`、`hooks\code-test-write-guard.ps1`、`hooks\verifier-write-guard.ps1`、`hooks\secret_guard.py`、`hooks\agent_model_guard.py` ⑤ 刪除任何 harness 檔 ⑥ 建立 `.unlock` | 沒有明示授權,連提案後都不許代動 |
+| **紅區**(user 親自動手,或在對話中明示逐項授權) | ① `CLAUDE.md` ② `settings.json`(含 hooks)③ `hooks\harness_guard.py` ④ `agents\scout.md`、`agents\verifier.md`、`agents\code-test.md`、`hooks\code_test_write_guard.py`、`hooks\verifier_write_guard.py`、`hooks\secret_guard.py`、`hooks\agent_model_guard.py` ⑤ 刪除任何 harness 檔 ⑥ 建立 `.unlock` | 沒有明示授權,連提案後都不許代動 |
 
 ## 2. 物理鎖:guard hook 與 .unlock
 
@@ -26,6 +26,8 @@ STATUS: final
 - 問題與證據:(引用 41-lessons 的 L 編號,或本次對話中的具體失敗;「我覺得可以更好」不是證據)
 - 新條文:(逐字給出)
 - 影響:(哪些行為會改變;有沒有連動要改的檔)
+- 預期效益:(指標代號、改動前 分子/分母、目標 %;寫成 docs\retro\cards 的改動卡)
+- 代價:(多花的 token、時間或維護;不能變差的護欄指標)
 - 削弱哪個保護:(放寬門檻型的修改必填,見 §5 第 4 條;不是放寬就寫「無」)
 → 同意請建 .unlock,我改完即刪。
 ```
@@ -44,7 +46,7 @@ STATUS: final
 2. **禁自由心證措辭**:規則裡不得出現「保持高品質、盡量、適當地、必要時、視情況」。每條規則 = 可判定的觸發條件 + 明確動作。寫不出觸發條件的規則不收。CLAUDE.md 標〔預設〕的規則同樣要寫出觸發條件與動作,差別只在允許偏離:偏離時必須在當回合回覆用一句話寫出偏離了哪一條、為什麼。沒寫說明的偏離視同違規,記入 41-lessons。
 3. **一進一出傾向**:新增一條規則時,先檢查能否合併或刪除一條既有規則。規則總量成長 = harness 在腐化的領先指標。
 4. **不越權自我放寬**:任何「放寬門檻」型的修改(如重試次數 2→4、並行 3→6)一律黃區,且提案中必須寫明「這會削弱哪個保護」。
-5. **改完要驗**:綠區/黃區改動後,對被改檔案做一次 read-back(重讀確認落檔完整),路徑類改動附 Test-Path 證據。
+5. **改完要驗**:用 Write、Edit 改的檔,落檔由 `hooks\char_integrity_hook.py` 比對,不另外重讀;用腳本或指令改的檔,跑一次 diff 核對只動到預期的行(L384);路徑類改動附 Test-Path 證據。
 
 ## 6. 與其他檔案的關係
 

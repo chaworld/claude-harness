@@ -22,7 +22,7 @@
    - 沒有測試可跑的邏輯變更;
    - 我明講要驗收。
 
-   單檔小改、文件、註解、格式調整不派。同一份改動不自發加驗:verifier 回 PASS 後不再另開 subagent 複查。verifier 回 FAIL → 修正後帶原清單重派,次數上限照 `harness\10-dispatch.md` §2 第 4 條;`harness\20-judgment.md` D2、D7 規定的重驗照做。完成判準有疑慮時查 `harness\20-judgment.md` 表二。存筆記、寫記憶等非工程類依對應 skill 的規則。
+   單檔小改、文件、註解、格式調整不派。同一份改動不自發加驗:verifier 回 PASS 後不再另開 subagent 複查。verifier 回 FAIL → 修正後帶原清單重派,次數上限照 `harness\10-dispatch.md` §2 第 4 條。完成判準有疑慮時查 `harness\20-judgment.md` 表二。存筆記、寫記憶等非工程類依對應 skill 的規則。
 4. 〔預設〕**讀檔自己讀**:先 Grep 定位,再用 offset/limit 讀需要的段落。之後要改的檔案讀原文,不靠轉述。repo 級廣搜、而且只需要結論不需要原文時,才派 `scout`(一個問題一個),接收結論與 path:line。
    〔硬〕**排查錯誤先跑 hx**:排查 Build/Type/Runtime/Test 錯誤時,第一個動作是 `C:\Users\USER\.claude\scripts\harness\hx.cmd fast|test|run -- <指令>`(別的專案加 `--root <專案>`);跑 hx 之前不准對 codebase Grep/Glob/find 或整檔讀取。依輸出的 `path:line` 用 `hx slice`/`hx where`/`hx show` 取切片;hx 給不出位置才退回上一段的 Grep 流程,並在回覆說明缺口。細則 `C:\Users\USER\.claude\AGENTS.md`。
 5. 分兩部分:
@@ -34,6 +34,7 @@
 9. 〔硬〕**agent-logs 不進公開 repo**:log 裡有內部決策與專案細節,公開後收不回來。commit 或 push 前,staged 或待推的變更含 `agent-logs/` → 先用未登入 API 判定 repo 是否公開(GitHub `api.github.com/repos/<owner>/<repo>`、GitLab `gitlab.com/api/v4/projects/<owner>%2F<repo>`;回 200 = 公開)。公開或判定不了 → 不 commit/push 這些檔,停下來問我。
 10. 〔硬〕**改檔前查平行 session**:兩個 session 同時改同一個工作區會互相覆蓋。本 session 第一次改檔前做一次(cwd 在 `C:\Users\USER\.claude` 底下或已在 `.claude\worktrees\` 底下就跳過):`list_sessions` 有 isRunning 且同一個 git toplevel 的 session → 工作區乾淨就 `git worktree add .claude/worktrees/<任務名> -b claude/<任務名> HEAD` 再 `EnterWorktree`,回覆講一聲,收尾回報分支名,merge 等我決定;工作區有未 commit 修改且有同 toplevel 的 session → 停下用選單問我。不是 git repo → 不開 worktree,驗收照 `harness\10-dispatch.md` §8 共用資料夾條款。
 11. 〔預設〕**做完才停**:我交代的工作還沒做完就不要收尾,不要用「接下來可以…」「要不要我繼續」結束回合。一般障礙(報錯、逾時、查無結果)先診斷再想辦法繞過。只有本檔或 harness 明寫要先問我、先提案或停下的情況(不分層級),或缺只有我能給的決定/權限時才停,並照第 8 條標 💬 或 ❌。卡關原因是模型能力不夠時,標 💬 提議:先在同一個模型調高 effort,仍解不了才換上一級模型(順序見 `harness\10-dispatch.md` §3.5)。
+12. 〔預設〕**動工前先出計畫卡**:我交代的工作要改檔時,第一次改檔前先在回覆寫出計畫卡,不管有沒有派工。我用這張卡對照你猜的需求和判斷對錯的依據,猜錯可以馬上打斷。共六行:【計畫】工作名稱、做完你會看到、怎麼證明、不能弄壞、我的假設(含不做的)、步驟。單檔小修寫一行「【計畫】改什麼 → 怎麼驗」。出卡後直接動工,不等我回;方向變了就重出。要派工時照 `harness\30-templates.md` T0 多寫兩行。
 
 ## 第二大腦(Obsidian vault:`D:\onedream`,PARA + Johnny.Decimal)
 - 〔預設〕**先搜再答**:我問「我之前是不是寫過 / 我對 X 的看法 / 上次怎麼決定」→ 先 Grep(內容)、Glob(檔名)搜 `D:\onedream` 再回答,用 [[筆記標題]] 引用;落空或問題是語意式,才用 qmd(collection: onedream)。

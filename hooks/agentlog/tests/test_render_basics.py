@@ -68,6 +68,58 @@ class QuotedBlockTests(unittest.TestCase):
         self.assertIn("<redacted>", out)
 
 
+class LongLogFenceTests(unittest.TestCase):
+    """貼上的長日誌要包成程式碼區塊，避免 Obsidian 解析卡住；原有的行一律不改。"""
+
+    def _render(self, raw: str) -> str:
+        return agentlog.render_quoted_block(raw, _config())
+
+    def test_long_log_is_fenced_and_lines_unchanged(self) -> None:
+        log = "\n".join(f"12:00:{i} INFO step {i}" for i in range(80))
+        out = self._render(f"幫我看\n\n{log}\n\n謝謝")
+        body = log.replace("\n", "\n> ")
+        self.assertEqual(out, f"> 幫我看\n> \n> ```text\n> {body}\n> ```\n> \n> 謝謝")
+
+    def test_short_text_not_fenced(self) -> None:
+        self.assertNotIn("```", self._render("\n".join(["INFO x"] * 79)))
+
+    def test_long_list_not_fenced(self) -> None:
+        self.assertNotIn("```", self._render("\n".join(["- item"] * 200)))
+
+    def test_existing_fences_not_wrapped_again(self) -> None:
+        for opener, closer in (("```python", "```"), ("~~~", "~~~~"), ("````", "````")):
+            raw = "\n".join([opener, *["```js" if opener == "````" else "x = 1"] * 200, closer])
+            with self.subTest(opener=opener):
+                self.assertEqual(self._render(raw), "> " + raw.replace("\n", "\n> "))
+
+    def test_unsure_or_indented_fences_leave_text_unchanged(self) -> None:
+        logs = "INFO x\n" * 100
+        for raw in (
+            f"```\n    ```\n{logs}```\nAFTER",
+            f"- ```\n{logs.replace('INFO', '  INFO')}  ```\nAFTER",
+            f"1. a\n    ```\n{logs}    ```\nAFTER",
+            f"> ```\n{logs}AFTER",
+            f"{logs}  ~~~\nx\n  ~~~\nAFTER",
+            f"{logs}progress\r```\rcode\r```\n\nAFTER",
+            f"{logs}\n```python\nx",
+            f"<pre>\n\n{logs}</pre>\n\nAFTER",
+            f"- <script>\n\n{logs}</script>\n\nAFTER",
+            f"<div>\n{logs}```python\n\n```\nAFTER",
+        ):
+            with self.subTest(raw=raw[:12]):
+                self.assertEqual(self._render(raw), "> " + raw.replace("\n", "\n> "))
+
+    def test_log_lines_that_only_look_like_markdown_are_fenced(self) -> None:
+        for line in ("#8 12.3 RUN pip", "-rw-r--r-- 1 u g a.txt", "    ~~~~~^^^^^^", "--> a"):
+            with self.subTest(line=line):
+                out = self._render("\n".join(["log", *[line] * 100]))
+                self.assertEqual(out.count("> ```text"), 1)
+
+    def test_log_after_closed_fence_and_inline_backticks_still_fenced(self) -> None:
+        raw = "\n".join(["```", "x", "```", "```a``` 這行不是圍欄", *["INFO x"] * 100])
+        self.assertEqual(self._render(raw).count("> ```text"), 1)
+
+
 class ToolSummaryTests(unittest.TestCase):
     """工具參數摘要格式：Bash/Read/Glob/Agent/Skill/WebFetch/mcp__。"""
 

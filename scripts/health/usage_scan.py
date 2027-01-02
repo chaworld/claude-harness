@@ -105,6 +105,28 @@ def dispatch_stats(counts: list[int]) -> dict:
     }
 
 
+def edit_kind(path: str, claude_dir: str = ROOT) -> str | None:
+    """把改檔目標分成 harness(本設定資料夾)或 project(其他專案)。
+
+    暫存區、對話紀錄、記憶與進度檔不算任何一邊,回 None。
+
+    Args:
+        path: Write/Edit 的目標路徑。
+        claude_dir: 設定資料夾。
+
+    Returns:
+        "harness"、"project" 或 None。
+    """
+    p = path.replace("\\", "/").lower()
+    home = claude_dir.replace("\\", "/").lower().rstrip("/") + "/"
+    if p.startswith(home):
+        top = p[len(home):].split("/")[0]
+        return None if top in ("projects", "progress", "plans") else "harness"
+    if not p or "/appdata/local/temp/" in p or "scratchpad" in p or "claude memory/" in p:
+        return None
+    return "project"
+
+
 def main() -> None:
     """掃描 transcript 並輸出使用量摘要。"""
     ap = argparse.ArgumentParser()
@@ -120,6 +142,7 @@ def main() -> None:
     listing_chars = []; first_ctx = []; sessions = 0
     per_session = []  # 每個 session 的派工次數(T8 取中位數用)
     tok = collections.Counter()
+    edits = collections.Counter()  # 改檔次數:harness / project
 
     for f in glob.glob(os.path.join(a.projects_dir, "*", "*.jsonl")):
         if os.path.getmtime(f) < cut or "scratch" in f or "Temp-claude" in f:
@@ -150,6 +173,9 @@ def main() -> None:
                     if nm == "Skill": skills[inp.get("skill", "?")] += 1
                     elif nm in ("Agent", "Task"):
                         agents[inp.get("subagent_type", "general-purpose")] += 1; n_disp += 1
+                    elif nm in ("Write", "Edit"):
+                        kind = edit_kind(str(inp.get("file_path") or ""))
+                        if kind: edits[kind] += 1
                     s = json.dumps(inp, ensure_ascii=False)
                     for mm in HARN.finditer(s):
                         reads[next(x for x in mm.groups() if x)] += 1
@@ -172,6 +198,9 @@ def main() -> None:
     out = {
         "days": a.days, "sessions": sessions,
         "tokens": dict(tok),
+        "edits": dict(edits),
+        "harness_edit_pct": (round(100 * edits["harness"] / sum(edits.values()), 1)
+                             if edits else None),
         "first_turn_context_median": sorted(first_ctx)[len(first_ctx)//2] if first_ctx else None,
         "skill_listing_chars_median": (
             sorted(listing_chars)[len(listing_chars)//2] if listing_chars else None),

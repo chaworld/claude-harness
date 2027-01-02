@@ -1,8 +1,8 @@
 # guard-utf8-test.ps1 -- feeds hook payloads (raw UTF-8 bytes on stdin, like Claude Code does) to the three
 # PreToolUse guards and checks exit codes / stderr. ASCII-only on purpose (41-lessons L110): every CJK string
 # below is built from code points at runtime.
-# Usage: pwsh -NoProfile -File guard-utf8-test.ps1 [-Dir <folder holding the 2 write-guard .ps1 files>] [-HarnessGuardPath <harness_guard.py>]
-#   -HarnessGuardPath only drives the H-series cases; the .py guard runs under python -X utf8 (the two write-guards are .ps1 and run under pwsh).
+# Usage: pwsh -NoProfile -File guard-utf8-test.ps1 [-Dir <folder holding the 2 write_guard .py files>] [-HarnessGuardPath <harness_guard.py>]
+#   -HarnessGuardPath only drives the H-series cases. All three guards run under python -X utf8.
 # Exit: 0 = all cases PASS, 1 = some FAIL, 3 = precondition failed (test is not valid in this environment).
 param(
   [string]$Dir = 'C:\Users\USER\.claude\hooks',
@@ -24,8 +24,8 @@ $cwdAscii = 'C:\Users\USER'
 $sandbox  = 'C:\Users\USER\AppData\Local\Temp\claude\C--Users-USER-Desktop-vosk-test\run1\scratchpad\code-test-sandbox'
 $zhFile   = "C:\Users\USER\Desktop\$cjkDeskA\a.txt"
 
-$guardV = Join-Path $Dir 'verifier-write-guard.ps1'
-$guardC = Join-Path $Dir 'code-test-write-guard.ps1'
+$guardV = Join-Path $Dir 'verifier_write_guard.py'
+$guardC = Join-Path $Dir 'code_test_write_guard.py'
 $guardH = $HarnessGuardPath
 $pythonExe = 'C:\Users\USER\AppData\Local\Programs\Python\Python312\python.exe'
 foreach ($g in @($guardV, $guardC, $guardH)) { if (-not (Test-Path -LiteralPath $g)) { Write-Output "PRECONDITION FAILED: missing $g"; exit 3 } }

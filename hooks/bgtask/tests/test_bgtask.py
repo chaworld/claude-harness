@@ -128,6 +128,12 @@ def test_guard_main_allows(payload, tmp_path):
     assert run_guard(payload, tmp_path).returncode == 0
 
 
+def test_guard_fast_path_keeps_json_escaped_operator(tmp_path):
+    """`<` written as \\u003c in the JSON must still be checked, not skipped by the fast path."""
+    raw = json.dumps({'tool_name': 'Bash', 'tool_input': {'command': incident_cmd()}})
+    assert run_guard(raw.replace('<', '\\u003c').encode('ascii'), tmp_path).returncode == 2
+
+
 # ====================================================================== §B transcript
 
 def write_transcript(path, lines):

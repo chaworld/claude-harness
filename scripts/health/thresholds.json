@@ -7,7 +7,7 @@
   "harness_file_bytes": 15000,
   "unused_skills": 5,
   "subagents_per_session": 2,
-  "hook_procs_per_bash": 2,
+  "harness_edit_pct": 15,
   "stop_hooks": 3,
   "log_bytes": 1048576,
   "bak_files": 3,

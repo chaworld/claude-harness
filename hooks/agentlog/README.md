@@ -179,12 +179,12 @@ session 不論 hook 再收到什麼 `cwd`（例如使用者在 session 中途 `c
 | 錨點在 `vault_root` 底下 | 不寫 | 寫 | `onedream-vault` | `none` |
 | 錨點在某個 git repo 內（`.git` 是目錄或檔案都算，含 worktree） | 只在確認私有時寫（見 §3.5；公開或判定不了就不寫） | 寫 | git root 的資料夾名 | git root 的完整路徑 |
 | 錨點不在任何 git repo，且錨點本身等於使用者家目錄（`Path.home()`）或磁碟根目錄 | 不寫 | 寫 | `_no-repo` | `none` |
-| 錨點不在任何 git repo，且不是家目錄/磁碟根目錄 | 不寫 | 寫 | 錨點的最末層資料夾名（例如 `D:\iron-people` → `iron-people`、`C:\Users\USER\Desktop` → `Desktop`） | `none` |
+| 錨點不在任何 git repo，且不是家目錄/磁碟根目錄 | 不寫 | 寫 | 錨點的最末層資料夾名（例如 `D:\sample-app` → `sample-app`、`C:\Users\USER\Desktop` → `Desktop`） | `none` |
 | 沒有錨點（transcript 與 stdin 都沒有 `cwd`），或錨點是相對路徑（R9） | 不寫 | 寫 | `_no-repo` | `none` |
 
 `vault_copy_dir` 設成空字串時，上表所有「副本：寫」一律變成不寫（正本規則不變）。
 
-R5 的理由：使用者要求副本一律標記專案來源；`D:\iron-people` 這類目錄實測不是 git
+R5 的理由：使用者要求副本一律標記專案來源；`D:\sample-app` 這類目錄實測不是 git
 repo，若沿用舊規則會整批落成 `_no-repo`，看不出是哪個專案。
 
 ### 3.3 branch 顯示規則（R4）
@@ -328,6 +328,19 @@ python -X utf8 agentlog.py --event sweep --no-detach --since 2026-09-01
 - 標題遮罩後的佔位字（`<redacted>`、`<email>` 等）進標題時，`<`、`>` 會被檔名清洗拿掉，
   所以含密鑰的首句會得到像 `redacted 幫我看一下…` 這樣的標題；這是刻意的（寧可標題難看，
   也不讓密鑰進檔名）。
+- 筆記或 state 檔被別的程式（Obsidian、搜尋索引、防毒軟體）短暫占用時，會重試 4 次、共等
+  0.75 秒。仍失敗就放棄這個檔並刪掉暫存檔（暫存檔本身也被占用時才會留下）；正本先寫、
+  副本後寫，所以副本失敗時正本可能已經是新的，下次會再寫一次。
+  - 補掃：記一行 `WARNING` 後略過那個 session，繼續處理其他 session，下次補掃再補。
+  - Stop／SessionEnd：放棄這次事件，log 會有一筆 `ERROR`「未預期例外：PermissionError」，
+    對話內容由之後的事件或補掃補上；但 SessionEnd 才知道的結束原因補不回來。最後回覆有推播
+    標記時，結局照標記顯示；沒有的話，超過 `stale_minutes` 後補掃會標成「未收尾」。
+  - 標題改名時舊標題的檔刪不掉，或重試前標題剛好又變了：舊標題的檔會留著，同一個 session
+    可能出現在兩份筆記，需要手動刪除舊的那份。
+  - 正本存在但讀不到時一樣放棄，不會改用副本或當成新文件重建（副本可能比較舊，那會蓋掉
+    同一份文件裡別的 session）。
+- 全域鎖的殘留清除不是原子操作：行程當掉留下超過 `stale_lock_seconds` 的舊鎖，又剛好有兩個
+  行程在同一瞬間清除它時，兩個都可能拿到鎖。
 - 補掃（sweep）只掃 `projects_dir` 底下一層的 `*\*.jsonl`，不進子目錄（子 agent
   transcript、`tool-results\` 都刻意不掃）。
 - 私有 IP、通用金鑰等遮罩規則只涵蓋計畫書 §3.5 列出的已知樣式；沒列進去的祕密格式
@@ -356,9 +369,9 @@ python -X utf8 agentlog.py --event sweep --no-detach --since 2026-09-01
   `resolve_routing`，否則行程若剛好在 `.claude` 底下執行，就會把測試產物寫進這個
   真實 repo（2026-09-26 的第 2 次隔離事故就是這樣發生的；根因與修法見 R7–R9）。
 - `find_git_root()` 只認「有效」的 `.git` 標記（R7）：`.git` 是資料夾時要有 `HEAD`
-  檔，是檔案時內容要以 `gitdir:` 開頭。實測 `D:\iron-people\.git` 只有一個空的
+  檔，是檔案時內容要以 `gitdir:` 開頭。實測 `D:\sample-app\.git` 只有一個空的
   `info` 子資料夾、沒有 `HEAD`，git 本身也不認得它，agentlog 因此把它判成非 repo
-  （依 R5 落成 `project: iron-people`、只寫副本）。
+  （依 R5 落成 `project: sample-app`、只寫副本）。
 - 公開 repo 防護（§3.5）的判定在一個 session 內固定不變：中途把 repo 改公開或私有，要下一個
   session 才會反映。升級前（或判定改變前）已經寫進 repo 的正本**不會被刪除**，只記一行 `WARNING`
   （含檔案路徑與 session id），要不要處理由使用者決定。
@@ -372,6 +385,14 @@ python -X utf8 agentlog.py --event sweep --no-detach --since 2026-09-01
   `agentlog.log` 之外不產生任何檔案。
 - transcript、state 檔、stdin 裡的非物件 JSON 值（例如 `[1]`、`"x"`、`123`）比照壞行
   處理（H1）：記一行 `WARNING`（只記行號與錯誤類型）、略過那一行，其餘照常處理。
+
+### 長日誌自動包成程式碼區塊（2026-12-24）
+
+使用者貼上的文字裡，連續 80 行以上沒有空行、而且六成以上不是清單或表格的段落，輸出時會在
+前後各加一行程式碼區塊標記（`_fence_long_logs()`），原有的行不改。原因：上千行連成一段會讓
+Obsidian 解析一篇就卡住好幾分鐘，後面的筆記全部排隊。已經在程式碼區塊裡的內容不會重複包。
+訊息裡有縮排、清單或引言裡的程式碼區塊、單獨的 `\r`（進度列輸出）、沒關閉的程式碼區塊、
+HTML 標籤與程式碼區塊之間沒有空行、或有 `<pre>`、`<script>` 這類標籤時，整則不包，避免插錯位置弄亂後面的內容。
 
 ## 7. 測試
 

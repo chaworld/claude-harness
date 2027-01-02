@@ -1,0 +1,9 @@
+{
+  "_說明": "健檢 C4 除了 .claude 自己的 docs\\proposals、docs\\designs,另掃這些樣式比對到的專案設計文件目錄。新專案放在別處就在這裡加一行。",
+  "globs": [
+    "C:/Users/USER/*/docs/designs",
+    "C:/Users/USER/Desktop/*/docs/designs",
+    "D:/*/docs/designs",
+    "D:/*/*/docs/designs"
+  ]
+}

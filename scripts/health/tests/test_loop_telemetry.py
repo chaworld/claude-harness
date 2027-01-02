@@ -197,6 +197,13 @@ class TestMetrics(Base):
         w = self.week(self.run_rows(rows))
         self.assertEqual(w["M4"], {"num": 1, "den": 2})
 
+    def test_m4_only_counts_own_typing_once(self):
+        pasted = '<pasted_content id="a1">\n不對,重來\n</pasted_content id="a1">'
+        rows = [user("幫我看這篇 " + pasted), user("不對,重來", uuid="u1", turnOrigin="human"),
+                user("不對,重來", uuid="u1", turnOrigin="human"),
+                user("你是評審,不對就重來", uuid="u2", turnOrigin="sdk")]
+        self.assertEqual(self.week(self.run_rows(rows))["M4"], {"num": 1, "den": 2})
+
     def test_m4_skips_scheduled_session(self):
         self.assertTrue(lt.SCHEDULE_PREFIX)
         rows = [user(lt.SCHEDULE_PREFIX + "\n附錄 C:不對,重來"), asst("m1", [text("ok")])]

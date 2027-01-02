@@ -1,6 +1,8 @@
 {
  "_doc": "port -> owner; 新埠要先登錄",
  "ports": {
+  "5555": "scripts/tests/test_sync_share.py:37",
+  "8000": "hooks/tests/test_layout_gate.py:303",
   "8080": "scripts/tests/test-code-test-se-snapshot.ps1:200",
   "8900": "scripts/harness/tests/test_hx.py:121"
  }

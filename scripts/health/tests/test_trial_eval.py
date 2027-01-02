@@ -266,5 +266,46 @@ class TestEvaluate(Base):
         self.assertEqual(rc, 1)
 
 
+class TestHumanOnly(Base):
+    """只算使用者親手打的字:自動對話與貼上的內容都不是糾正。"""
+
+    def test_automated_turns_ignored(self):
+        self.memo("a", recur="共用硬碟")
+        self.session([user("不對,模型放共用硬碟", "2026-12-03", turnOrigin="sdk")])
+        self.session([user("不對,模型放共用硬碟", "2026-12-04", turnOrigin="host_synthetic")])
+        self.assertIn("共 0 筆", self.scan("2026-12-01", "2026-12-06"))
+        self.assertIn("復發 0", self.evaluate())
+
+    def test_human_turn_with_origin_fields_counted(self):
+        self.memo("a", recur="共用硬碟")
+        self.session([user("不對,模型放共用硬碟", "2026-12-03", turnOrigin="human",
+                           origin={"kind": "human"})])
+        self.assertIn("共 1 筆", self.scan("2026-12-01", "2026-12-06"))
+        self.assertIn("復發 1", self.evaluate())
+
+    def test_pasted_text_ignored(self):
+        self.memo("a", recur="共用硬碟")
+        self.session([user('幫我整理 <pasted_content id="1">不對,放共用硬碟</pasted_content id="1">',
+                           "2026-12-03")])
+        self.assertIn("共 0 筆", self.scan("2026-12-01", "2026-12-06"))
+        self.assertIn("復發 0", self.evaluate())
+
+    def test_recurrence_without_correction_words(self):
+        # 使用者重複抱怨時常常不帶「不對、重來」:只要命中 recur_re 就算復發,但不列入附錄 C
+        self.memo("a", recur="看不懂")
+        self.session([user("你輸出英文我看不懂", "2026-12-03")])
+        self.assertIn("共 0 筆", self.scan("2026-12-01", "2026-12-06"))
+        self.assertIn("復發 1", self.evaluate())
+
+    def test_zero_reads_but_indexed_is_not_undelivered(self):
+        # 索引行每個 session 都會載入:沒開過全文不等於沒送達
+        self.memo("a", created="2026-11-20", until="2026-12-06")
+        with open(os.path.join(self.memory, "MEMORY.md"), "w", encoding="utf-8") as f:
+            f.write("- [A](a.md) — 說明\n")
+        out = self.evaluate()
+        self.assertNotIn("未送達", out)
+        self.assertIn("只送達索引行", out)
+
+
 if __name__ == "__main__":
     unittest.main()

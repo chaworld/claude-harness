@@ -9,6 +9,8 @@
        R2 在中文路徑跑 Node 建置/遞迴刪除      -> additionalContext 提醒(L332)
        R3 寫入 D:\\雜 底下                     -> additionalContext 提醒(L302、L331)
        R4 動 41-lessons.md                    -> additionalContext 附下一個可用編號(L240)
+       R11 git commit/push 會把 agent-logs 送進公開或判定不了的 repo -> exit 2 擋下
+          (CLAUDE.md 第 9 條;判定在 agentlog_repo_guard.py)
   post (PostToolUse, Bash|PowerShell)
        R5 輸出出現 git 八進位跳脫檔名          -> additionalContext 提醒(L183)
        R6 輸出出現 0xC0000409 原生崩潰         -> additionalContext 提醒(L332)
@@ -26,12 +28,11 @@
 """
 from __future__ import annotations
 
-import datetime
 import json
 import os
 import re
 import sys
-import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HITS_LOG = (os.environ.get('PITFALL_GUARD_HITS_LOG')
@@ -147,7 +148,7 @@ def _out(event: str, context: str) -> None:
 def _prune(state_dir: str, days: int = 7) -> None:
     """刪掉狀態資料夾裡超過 days 天沒更新的 .json(新 session 第一次寫狀態時順手做)。"""
     try:
-        cutoff = datetime.datetime.now().timestamp() - days * 86400
+        cutoff = time.time() - days * 86400
         for name in os.listdir(state_dir):
             p = os.path.join(state_dir, name)
             if name.endswith('.json') and os.path.getmtime(p) < cutoff:
@@ -163,6 +164,8 @@ def _once_filter(session: str, msg: str) -> str:
     """
     if not session:
         return msg
+    import tempfile  # 只有要送提醒時才用到;放頂層會讓每次呼叫都多載入一串模組
+
     state_dir = os.path.join(tempfile.gettempdir(), 'pitfall_guard')
     state = os.path.join(state_dir, re.sub(r'[^\w-]', '_', session) + '.json')
     try:
@@ -197,7 +200,7 @@ def _block(message: str) -> int:
 def _log(rule: str, payload: dict, detail: str) -> None:
     """命中紀錄寫一行 jsonl;寫失敗不影響判定。"""
     try:
-        rec = {'ts': datetime.datetime.now().isoformat(timespec='seconds'), 'rule': rule,
+        rec = {'ts': time.strftime('%Y-%m-%dT%H:%M:%S'), 'rule': rule,
                'session': str(payload.get('session_id', '')), 'detail': detail[:160]}
         with open(HITS_LOG, 'a', encoding='utf-8', newline='\n') as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
@@ -259,6 +262,17 @@ def shell_writes_cjk_cmd(cmd: str) -> bool:
     return False
 
 
+def agent_logs_leak(cmd: str, cwd: str) -> str | None:
+    """R11:這條 git 指令會不會把 agent-logs 送進公開 repo;檢查本身出錯就放行。"""
+    if 'git' not in cmd:
+        return None
+    try:
+        import agentlog_repo_guard  # noqa: PLC0415 -- 只有 git 指令才載入
+        return agentlog_repo_guard.check(cmd, cwd)
+    except Exception:  # noqa: BLE001 -- 不影響同一支 hook 的其他檢查
+        return None
+
+
 def check_pre(payload: dict) -> tuple[str, str] | None:
     """PreToolUse 判定。回傳(動作, 訊息);動作是 block 或 context;不命中回 None。"""
     tool = str(payload.get('tool_name', ''))
@@ -272,6 +286,10 @@ def check_pre(payload: dict) -> tuple[str, str] | None:
         return 'block', MSG_CMD
     if cmd and shell_writes_cjk_cmd(cmd):
         return 'block', MSG_CMD
+    # R11 agent-logs 不進公開 repo
+    leak = agent_logs_leak(cmd, cwd)
+    if leak:
+        return 'block', leak
 
     notes: list[str] = []
     # R4 41-lessons 編號

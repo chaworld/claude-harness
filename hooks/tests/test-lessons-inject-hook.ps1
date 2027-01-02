@@ -86,7 +86,7 @@ try {
 "@
 
   # --- 只注入給會動手的助手 ---
-  foreach ($t in 'general-purpose', 'code-test', 'codex') {
+  foreach ($t in 'general-purpose', 'code-test', 'codex', 'agy') {
     $r = Run $t 'adb android gradle' $lessons
     Assert-That "allowed type $t injects" ($r.Code -eq 0 -and (Get-Ids $r) -contains 'L4') $r.Out
   }

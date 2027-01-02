@@ -87,13 +87,17 @@ def get_logger(name: str) -> logging.Logger:
     return logger
 
 
-def read_stdin_json() -> dict:
+def read_stdin_json(raw_bytes: bytes | None = None) -> dict:
     """讀 hook 的 stdin JSON;不是 JSON 物件就回空 dict(hook 一律 fail-open)。
+
+    Args:
+        raw_bytes: 呼叫端已經讀出的 stdin 內容;None 表示由這裡讀。
 
     Returns:
         解析後的 dict,失敗時為空 dict。
     """
-    raw = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+    data_bytes = sys.stdin.buffer.read() if raw_bytes is None else raw_bytes
+    raw = data_bytes.decode("utf-8", errors="replace")
     try:
         data = json.loads(raw)
     except ValueError:

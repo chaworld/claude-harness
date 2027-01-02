@@ -25,6 +25,7 @@ import argparse
 import contextlib
 import dataclasses
 import datetime
+import functools
 import json
 import logging
 import logging.handlers
@@ -37,9 +38,12 @@ import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypeVar
+
+_T = TypeVar("_T")
 
 # 與 setup_logging() 設定、main() 往下傳給各事件處理函式的是同一個 logger 物件。
 _LOGGER = logging.getLogger("agentlog")
@@ -324,6 +328,66 @@ def _balance_fences(text: str) -> str:
     return text
 
 
+_LONG_LOG_MIN_LINES = 80
+_FENCE_OPEN_RE = re.compile(r"`{3,}(?=[^`]*$)|~{3,}")
+_FENCE_CLOSE_RE = re.compile(r" {0,3}(`{3,}|~{3,})\s*$")
+# 縮排、清單或引言裡的圍欄：範圍要看外層結構才知道，單看一行判斷不了
+_UNSURE_FENCE_RE = re.compile(
+    r"(?: {1,3}|\s*(?:(?:[-*+>]|\d+[.)])\s*)+)(?:`{3,}[^`]*$|~{3,})"
+    r"|\s+(?:`{3,}|~{3,})\s*(?:\w+\s*)?$"
+)
+_LONE_CR_RE = re.compile(r"\r(?!\n)")
+_HTML_LINE_RE = re.compile(r"\s*<[a-zA-Z/!?]")
+# 這幾種 HTML 區塊遇到空行不會結束，插在裡面的標記會失效
+_HTML_RAW_RE = re.compile(
+    r"^[ \t>*+\-\d.)]*<(?:(?:pre|script|style|textarea)(?=[\s>]|$)|\?|![a-z\[])",
+    re.IGNORECASE | re.MULTILINE,
+)
+_MARKDOWN_LINE_RE = re.compile(r"\s*([-*+]\s|#{1,6}\s|[|>]|\d+[.)]\s)")
+
+
+def _wrap_long_log(run: list[str]) -> list[str]:
+    """一段連續文字夠長、而且多半不是清單或表格時，前後加上 ``text`` 程式碼區塊標記。"""
+    plain = sum(not _MARKDOWN_LINE_RE.match(line) for line in run)
+    if len(run) < _LONG_LOG_MIN_LINES or plain <= len(run) * 0.6:
+        return run
+    return ["```text", *run, "```"]
+
+
+def _fence_long_logs(text: str) -> str:
+    """把貼上的長日誌包成程式碼區塊；上千行連成一段會讓 Obsidian 解析一篇就卡住好幾分鐘。
+
+    只插入標記行，原有的每一行都不改；空行會分段，已經在程式碼區塊裡的內容不動。
+    有縮排、清單或引言裡的圍欄、單獨的 ``\\r``（Markdown 也當換行）、到結尾都沒關閉的圍欄、
+    HTML 標籤與圍欄之間沒有空行、或有 ``<pre>``、``<script>`` 這類標籤時，整則不包，避免插錯位置弄亂後面的內容。
+    """
+    out: list[str] = []
+    run: list[str] = []
+    fence = ""
+    if _LONE_CR_RE.search(text) or _HTML_RAW_RE.search(text):
+        return text
+    for line in text.split("\n"):
+        if fence:
+            closed = _FENCE_CLOSE_RE.match(line)
+            if closed and closed.group(1).startswith(fence):
+                fence = ""
+            out.append(line)
+            continue
+        if _UNSURE_FENCE_RE.match(line):
+            return text
+        opened = _FENCE_OPEN_RE.match(line)
+        if not opened and line.strip():
+            run.append(line)
+            continue
+        if opened and any(_HTML_LINE_RE.match(item) for item in run):
+            return text
+        out += _wrap_long_log(run)
+        run = []
+        out.append(line)
+        fence = opened.group() if opened else ""
+    return text if fence else "\n".join(out + _wrap_long_log(run))
+
+
 def _truncate(text: str, max_chars: int) -> str:
     """超過 max_chars 字就截斷並補「…」；沒超過原樣回傳。"""
     return text if len(text) <= max_chars else text[:max_chars] + "…"
@@ -371,7 +435,7 @@ def render_quoted_block(raw: str, config: Config, max_chars: int | None = None) 
 
     處理順序：去注入區塊 → 遮罩 → 截斷（若超過 ``max_chars``，補「…（略 N 字）」，N 前後
     各一個半形空格，與工具彙總行的「…另 N 次」一致）→ 中和 HTML 註解標記 → 若因截斷造成
-    code fence 不成對，補一個收尾 fence。
+    code fence 不成對，補一個收尾 fence → 長日誌包成程式碼區塊。
 
     Args:
         raw: 原始文字（使用者逐字或 Agent 回覆）。
@@ -389,7 +453,7 @@ def render_quoted_block(raw: str, config: Config, max_chars: int | None = None) 
     text = neutralize_comment_markers(text)
     if truncated:
         text = _balance_fences(text)
-    text = text or "（空白）"
+    text = _fence_long_logs(text) or "（空白）"
     return "\n".join(f"> {line}" for line in text.split("\n"))
 
 
@@ -705,13 +769,17 @@ def save_state(state: SessionState, config: Config) -> None:
 
 
 def load_state(session_id: str, config: Config) -> SessionState | None:
-    """讀取既有的 state 檔；不存在或損毀都回傳 ``None``（視為全新 session）。"""
+    """讀取既有的 state 檔；不存在或損毀都回傳 ``None``（視為全新 session）。
+
+    Raises:
+        OSError: 檔案存在但讀不到（被占用）。當成全新 session 會丟掉已記錄的進度與結局。
+    """
     path = _state_path(session_id, config)
     if not path.exists():
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+        data = json.loads(_retry_when_busy(functools.partial(path.read_text, encoding="utf-8")))
+    except json.JSONDecodeError as exc:
         _LOGGER.warning("state 檔損毀，視為全新 session：%s（%s）", path, type(exc).__name__)
         return None
     if not isinstance(data, dict):  # H1：非物件 JSON（[1]、"x"、123）比照損毀處理
@@ -1464,7 +1532,7 @@ def _is_valid_git_marker(git_marker: Path) -> bool:
     """R7（2026-09-26 第 2 次隔離修正）：``.git`` 存在不代表它是「有效」的 repo 標記。
 
     ``.git`` 是資料夾時必須含 ``HEAD`` 檔才算數；``.git`` 是檔案時內容必須以
-    ``gitdir:`` 開頭（worktree 轉址）才算數。實測 ``D:\\iron-people\\.git`` 只有一個
+    ``gitdir:`` 開頭（worktree 轉址）才算數。實測 ``D:\\sample-app\\.git`` 只有一個
     空的 ``info`` 子資料夾、沒有 ``HEAD``，git 本身也不認得它是 repo，這種半殘的
     ``.git`` 不該被判成 repo。
 
@@ -1544,7 +1612,7 @@ def resolve_routing(cwd: Path | None, config: Config) -> Routing:
     正本／副本，以及 project 名稱。
 
     R5（2026-09-26 送驗前規格修正）：cwd 不在任何 git repo 時，project 改用錨點的
-    最末層資料夾名（例如 ``D:\\iron-people`` 得到 ``iron-people``）；只有錨點等於
+    最末層資料夾名（例如 ``D:\\sample-app`` 得到 ``sample-app``）；只有錨點等於
     使用者家目錄或磁碟根目錄時才回退成 ``_no-repo``。這兩種情況都只寫副本、不建
     正本，``repo_root`` 一律是空字串（frontmatter 顯示 ``none``）。
 
@@ -1911,15 +1979,14 @@ def acquire_lock(lock_path: Path, timeout_seconds: float, stale_seconds: float) 
             finally:
                 os.close(fd)
             return True
-        except FileExistsError:
-            try:
-                age = time.time() - lock_path.stat().st_mtime
-            except OSError:
-                age = stale_seconds + 1
-            if age > stale_seconds:
-                with contextlib.suppress(OSError):
+        except (FileExistsError, PermissionError):
+            # Windows 上別的行程正在刪除鎖檔的瞬間，這裡拿到的是 PermissionError，不是
+            # FileExistsError；兩者都代表「鎖還在別人手上」，照樣等待。查不到鎖檔時間時
+            # 也只等待、不刪除：那通常是鎖剛被釋放，這時去刪會刪到下一個行程剛建立的鎖。
+            with contextlib.suppress(OSError):
+                if time.time() - lock_path.stat().st_mtime > stale_seconds:
                     lock_path.unlink()
-                continue
+                    continue
             if time.monotonic() >= deadline:
                 return False
             time.sleep(0.1)
@@ -1930,7 +1997,7 @@ def release_lock(lock_path: Path) -> None:
     if not guard_write_path(lock_path):
         return
     with contextlib.suppress(OSError):
-        lock_path.unlink()
+        _retry_when_busy(lock_path.unlink)
 
 
 # ---------------------------------------------------------------------------
@@ -1966,14 +2033,37 @@ def _read_installed_marker(state_dir: str) -> datetime.datetime | None:
 # ---------------------------------------------------------------------------
 
 
+# 檔案被占用時每次重試前等待的秒數（總長 0.75 秒）。
+_BUSY_RETRY_DELAYS = (0.05, 0.1, 0.2, 0.4)
+
+
+def _retry_when_busy(action: Callable[[], _T]) -> _T:
+    """執行 action；檔案被別的程式短暫占用（``PermissionError``）時稍等再試。
+
+    Obsidian、搜尋索引、防毒軟體讀檔的瞬間，Windows 會拒絕取代或刪除那個檔。等待總長不到
+    一秒，因為呼叫端多半握著全域鎖；最後一次仍失敗就把例外交給呼叫端。
+    """
+    for delay in _BUSY_RETRY_DELAYS:
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(delay)
+    return action()
+
+
 def _write_then_replace(path: Path, text: str) -> None:
     """先寫同目錄的暫存檔（``<檔名>.tmp<pid>``）再 ``os.replace``，UTF-8 無 BOM、``\\n`` 換行。
 
-    讀者永遠看不到寫到一半的檔案。這裡不檢查路徑：呼叫端必須先過 :func:`guard_write_path`。
+    讀者永遠看不到寫到一半的檔案；寫不進去時不留下暫存檔。這裡不檢查路徑：呼叫端必須先過
+    :func:`guard_write_path`。
     """
     tmp = path.with_name(path.name + f".tmp{os.getpid()}")
-    tmp.write_text(text, encoding="utf-8", newline="\n")
-    os.replace(tmp, path)
+    try:
+        tmp.write_text(text, encoding="utf-8", newline="\n")
+        _retry_when_busy(functools.partial(os.replace, tmp, path))
+    finally:
+        with contextlib.suppress(OSError):  # 成功時暫存檔已改名，這裡找不到檔是正常的
+            _retry_when_busy(tmp.unlink)
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -1994,19 +2084,27 @@ def _cleanup_old_path(old_path: Path | None, new_path: Path) -> None:
     if not guard_write_path(old_path):
         return
     try:
-        old_path.unlink()
+        _retry_when_busy(old_path.unlink)
     except OSError:
         _LOGGER.warning("清理舊檔失敗：%s", old_path)
 
 
 def _read_first_existing(candidates: list[Path | None]) -> str | None:
-    """依序嘗試讀取候選路徑，回傳第一個存在的檔案內容。"""
+    """依序看候選路徑，回傳第一個存在的檔案內容；都不存在回傳 ``None``。
+
+    Raises:
+        OSError: 檔案存在但讀不到。不可以當成「不存在」，也不可以改用下一個候選：副本可能
+            比正本舊，呼叫端拿它重寫正本，會把正本裡其他 session 的紀錄蓋掉。
+    """
     for p in candidates:
-        if p is not None and p.exists():
-            try:
-                return p.read_text(encoding="utf-8", errors="replace")
-            except OSError:
-                continue
+        if p is None or not p.exists():
+            continue
+        try:
+            return _retry_when_busy(
+                functools.partial(p.read_text, encoding="utf-8", errors="replace")
+            )
+        except FileNotFoundError:
+            continue
     return None
 
 
@@ -2130,33 +2228,33 @@ def _peek_first_fields(
     """掃 transcript 前 max_lines 行，找出第一個 timestamp 與第一個 cwd。
 
     sweep 用第一個 timestamp 套 ``.installed``／``--since`` 門檻，用第一個 cwd 當路由錨點。
+
+    Raises:
+        OSError: 檔案讀不到；由 sweep 記錄並略過這個 session。
     """
     ts_found: str | None = None
     cwd_found: str | None = None
-    try:
-        with transcript_path.open("r", encoding="utf-8", errors="replace") as f:
-            for i, raw in enumerate(f):
-                if i >= max_lines:
-                    break
-                raw = raw.strip()
-                if not raw:
-                    continue
-                obj, error = _json_object(raw)
-                if obj is None:
-                    _LOGGER.warning("sweep 預掃略過壞行（%s，第 %d 行，%s）", transcript_path, i + 1, error)
-                    continue
-                if ts_found is None:
-                    ts = obj.get("timestamp")
-                    if isinstance(ts, str) and ts:
-                        ts_found = ts
-                if cwd_found is None:
-                    cwd = obj.get("cwd")
-                    if isinstance(cwd, str) and cwd:
-                        cwd_found = cwd
-                if ts_found is not None and cwd_found is not None:
-                    break
-    except OSError:
-        return None, None
+    with transcript_path.open("r", encoding="utf-8", errors="replace") as f:
+        for i, raw in enumerate(f):
+            if i >= max_lines:
+                break
+            raw = raw.strip()
+            if not raw:
+                continue
+            obj, error = _json_object(raw)
+            if obj is None:
+                _LOGGER.warning("sweep 預掃略過壞行（%s，第 %d 行，%s）", transcript_path, i + 1, error)
+                continue
+            if ts_found is None:
+                ts = obj.get("timestamp")
+                if isinstance(ts, str) and ts:
+                    ts_found = ts
+            if cwd_found is None:
+                cwd = obj.get("cwd")
+                if isinstance(cwd, str) and cwd:
+                    cwd_found = cwd
+            if ts_found is not None and cwd_found is not None:
+                break
     return ts_found, cwd_found
 
 
@@ -2462,20 +2560,30 @@ def _run_sweep(args: argparse.Namespace, config: Config, logger: logging.Logger)
         if not _check_session_id(session_id, "sweep", logger):
             continue
         has_state = _state_path(session_id, config).exists()
-        first_ts, first_cwd = _peek_first_fields(transcript_path)
-        if not has_state:
-            first_seen = _parse_iso(first_ts)
-            if cutoff is not None and (first_seen is None or first_seen < cutoff):
-                continue
-        _process_session_event(
-            event="sweep",
-            session_id=session_id,
-            transcript_path=transcript_path,
-            cwd=_path_or_none(first_cwd),
-            config=config,
-            logger=logger,
-            dry_run=args.dry_run,
-        )
+        try:
+            first_ts, first_cwd = _retry_when_busy(
+                functools.partial(_peek_first_fields, transcript_path)
+            )
+            if not has_state:
+                first_seen = _parse_iso(first_ts)
+                if cutoff is not None and (first_seen is None or first_seen < cutoff):
+                    continue
+            _process_session_event(
+                event="sweep",
+                session_id=session_id,
+                transcript_path=transcript_path,
+                cwd=_path_or_none(first_cwd),
+                config=config,
+                logger=logger,
+                dry_run=args.dry_run,
+            )
+        except OSError as exc:
+            # 這個 session 的 state 還沒存，下次補掃會從同一個位置重做；不可以讓一個
+            # 被占用的檔案中斷後面所有 session。G3：只記錯誤類型與代碼。
+            logger.warning(
+                "sweep：檔案無法存取，略過這個 session，下次再補（session=%s，%s，errno=%s）",
+                session_id, type(exc).__name__, exc.errno,
+            )
     return 0
 
 

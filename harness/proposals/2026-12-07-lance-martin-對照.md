@@ -1,6 +1,6 @@
 # 提案:依 Lance Martin〈你的舊提示詞正在拖累 Claude〉對照 harness 現況
 
-狀態:P2、P1 已執行(2026-12-08,使用者授權「只做 P2→P1」);P3–P6 未做 ・ 日期:2026-12-07
+狀態:結案(2026-12-28 使用者同意;P2、P1 已執行(2026-12-08,使用者授權「只做 P2→P1」),P3–P6 不再執行) ・ 日期:2026-12-07
 - P2 結果:216 runs,verifier 維持 sonnet + xhigh(S-low 便宜但誤報超標,Opus 各配置都較貴);詳見 `C:\Users\USER\.claude\bench\results\p2\README.md`。
 - P1 結果:主對話預設 effort 維持 xhigh(只有 O-xhigh 抓到題組全部缺陷),settings.json 不改;`harness\10-dispatch.md:114-118` 的調 effort 階梯改成從預設 xhigh 起算(使用者選「你直接建」,.unlock 用完即刪)。
 - 對 P3 的提示:P2 題組在 O-xhigh 已達 100%,沒有餘裕;要分辨 xhigh 以上的差異需要更難的題。

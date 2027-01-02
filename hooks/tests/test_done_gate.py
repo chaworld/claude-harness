@@ -574,7 +574,7 @@ def test_hx_full_run_passes(home: Path, hook: Hook, tmp_path: Path, command: str
 
 @pytest.mark.parametrize('command', [
     'cd C:/loop-sandbox/x && python scripts/harness/hx.py test',
-    'C:/gpu-fleet/scripts/harness/hx.cmd full', 'HX_ROOT=C:/other hx.cmd test',
+    'C:/sample-fleet/scripts/harness/hx.cmd full', 'HX_ROOT=C:/other hx.cmd test',
     'cd {home}/.. && scripts/harness/hx.cmd test',
     'cd {home} && cd C:/other && scripts/harness/hx.cmd test',
     'cd C:/other && cd sub && python ../scripts/harness/hx.py full',

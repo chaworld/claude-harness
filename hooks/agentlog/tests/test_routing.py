@@ -16,20 +16,20 @@ class RoutingTests(unittest.TestCase):
         self.config = agentlog.load_config(str(self.sandbox.write_config()))
 
     def test_v7_cwd_in_repo_writes_both(self) -> None:
-        repo = self.sandbox.repo("iron-people")
+        repo = self.sandbox.repo("sample-app")
         routing = agentlog.resolve_routing(repo, self.config)
         self.assertTrue(routing.write_primary)
         self.assertTrue(routing.write_copy)
-        self.assertEqual(routing.project, "iron-people")
+        self.assertEqual(routing.project, "sample-app")
         self.assertEqual(routing.repo_root, str(repo))
 
     def test_v7_cwd_in_subdirectory_of_repo_still_found(self) -> None:
-        repo = self.sandbox.repo("iron-people")
+        repo = self.sandbox.repo("sample-app")
         sub = repo / "articles"
         sub.mkdir()
         routing = agentlog.resolve_routing(sub, self.config)
         self.assertTrue(routing.write_primary)
-        self.assertEqual(routing.project, "iron-people")
+        self.assertEqual(routing.project, "sample-app")
 
     def test_v7_worktree_git_as_file_is_detected_as_repo(self) -> None:
         repo = self.sandbox.repo("wt-repo", worktree=True)
@@ -46,7 +46,7 @@ class RoutingTests(unittest.TestCase):
 
     def test_r5_cwd_not_in_any_repo_uses_last_folder_name_as_project(self) -> None:
         # R5（2026-09-26 送驗前規格修正）：非 repo 目錄改用錨點的最末層資料夾名，
-        # 例如 D:\iron-people 得到 iron-people，C:\Users\USER\Desktop 得到 Desktop。
+        # 例如 D:\sample-app 得到 sample-app，C:\Users\USER\Desktop 得到 Desktop。
         outside = self.sandbox.root / "just_a_folder"
         outside.mkdir()
         routing = agentlog.resolve_routing(outside, self.config)
@@ -70,12 +70,12 @@ class RoutingTests(unittest.TestCase):
         self.assertEqual(routing.project, "_no-repo")
 
     def test_r5_named_non_repo_project_still_writes_only_copy(self) -> None:
-        outside = self.sandbox.root / "iron-people"
+        outside = self.sandbox.root / "sample-app"
         outside.mkdir()
         routing = agentlog.resolve_routing(outside, self.config)
         self.assertFalse(routing.write_primary)
         self.assertTrue(routing.write_copy)
-        self.assertEqual(routing.project, "iron-people")
+        self.assertEqual(routing.project, "sample-app")
         self.assertEqual(routing.repo_root, "")
 
     def test_v7_exclude_cwd_prefix_writes_nothing(self) -> None:
@@ -98,15 +98,15 @@ class RoutingTests(unittest.TestCase):
         self.assertIsNone(agentlog.find_git_root(outside))
 
     def test_build_primary_and_copy_paths(self) -> None:
-        repo = self.sandbox.repo("iron-people")
+        repo = self.sandbox.repo("sample-app")
         routing = agentlog.Routing(
-            write_primary=True, write_copy=True, project="iron-people", repo_root=str(repo)
+            write_primary=True, write_copy=True, project="sample-app", repo_root=str(repo)
         )
         primary = agentlog.build_primary_path(routing, "2026-09-26test.md", self.config)
         copy = agentlog.build_copy_path(routing, "2026-09-26test.md", self.config)
         self.assertEqual(primary, repo / "agent-logs" / "onedream" / "2026-09-26test.md")
         self.assertEqual(
-            copy, Path(self.config.vault_copy_dir) / "iron-people" / "2026-09-26test.md"
+            copy, Path(self.config.vault_copy_dir) / "sample-app" / "2026-09-26test.md"
         )
 
 

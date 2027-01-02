@@ -236,6 +236,33 @@ class TestReadHook(Env):
             self.assertEqual((rc, out), (0, ""))
 
 
+class TestFastPath(Env):
+    """快速路徑:無關的事件不載入 memory_common(不會建 log 檔);相關的事件照常處理。"""
+
+    def log_made(self) -> bool:
+        return os.path.exists(self.env["MEMORY_HOOK_LOG"])
+
+    def test_irrelevant_events_exit_early(self) -> None:
+        ev = {"tool_name": "Write", "tool_input": {"file_path": r"C:\x\y.py", "content": "z"}}
+        for script, args in (("read_hook.py", ()), ("progress_hook.py", ("--event", "post-tool"))):
+            rc, out, _ = self.hook(script, ev, *args)
+            self.assertEqual((rc, out, self.log_made()), (0, "", False), script)
+
+    def test_relevant_events_still_handled(self) -> None:
+        self.add("old", superseded_by='"[[new]]"')
+        raw = json.dumps({"tool_name": "Read", "tool_input": {
+            "file_path": os.path.join(self.mem, "old.md")}}).replace("Memory", "\\u004demory")
+        _, out, _ = self.hook("read_hook.py", raw)
+        self.assertIn("[[new]]", self.ctx(out))
+        path = self.write(os.path.join(self.prog, "a.md"), "# x\n")
+        _, out, _ = self.hook("progress_hook.py", {"tool_name": "Edit", "tool_input": {
+            "file_path": path.upper()}}, "--event", "post-tool")
+        self.assertIn("缺少段落", self.ctx(out))
+        self.hook("progress_hook.py", {"tool_name": "Agent", "session_id": "s9", "tool_input": {}},
+                  "--event", "post-tool")
+        self.assertTrue(os.path.isfile(os.path.join(self.prog, ".state", "s9.json")))
+
+
 FAKE_QMD = ('''import json, sys, time
 q = sys.argv[2]
 if q == "sleep":

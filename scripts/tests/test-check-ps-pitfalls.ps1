@@ -14,10 +14,21 @@ function New-Fixture([string]$RelPath, [string]$Content) {
   return $full
 }
 
+function ConvertTo-PsLiteral([string]$Text) { "'" + ($Text -replace "'", "''") + "'" }
+
 function Invoke-Checker([string[]]$CheckerArgs) {
+  # 子行程的 stdout 編碼不能交給 [Console]::OutputEncoding:它跟著主控台碼頁(此機器 cp950),
+  # 沒有主控台時又是另一套,hx full 平行跑時別的測試還會改掉共用主控台的碼頁(見 41-lessons L343)。
+  # 所以包一層 -Command,把檢查器的輸出用 UTF-8 位元組直接寫進 stdout,父行程照 UTF-8 解就穩定。
+  # 參數一律用單引號字面值傳,逗號清單仍是單一字串,與 -File 的行為相同。
+  $argText = ($CheckerArgs | ForEach-Object { if ($_ -match '^-[A-Za-z]+$') { $_ } else { ConvertTo-PsLiteral $_ } }) -join ' '
+  $cmd = '$w = [IO.StreamWriter]::new([Console]::OpenStandardOutput(), [Text.UTF8Encoding]::new($false)); ' +
+    "& $(ConvertTo-PsLiteral $CheckerPath) -Root $(ConvertTo-PsLiteral $work) $argText | ForEach-Object { `$w.WriteLine([string]`$_) }; " +
+    '$w.Flush(); exit $LASTEXITCODE'
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = 'pwsh'
-  foreach ($a in (@('-NoProfile', '-File', $CheckerPath, '-Root', $work) + $CheckerArgs)) { $psi.ArgumentList.Add($a) }
+  foreach ($a in @('-NoProfile', '-NonInteractive', '-Command', $cmd)) { $psi.ArgumentList.Add($a) }
+  $psi.RedirectStandardInput = $true
   $psi.RedirectStandardOutput = $true
   $psi.RedirectStandardError = $true
   $psi.StandardOutputEncoding = $utf8
@@ -25,6 +36,7 @@ function Invoke-Checker([string[]]$CheckerArgs) {
   $psi.UseShellExecute = $false
   $proc = [System.Diagnostics.Process]::Start($psi)
   try {
+    $proc.StandardInput.Close()
     $so = $proc.StandardOutput.ReadToEndAsync()
     $se = $proc.StandardError.ReadToEndAsync()
     if (-not $proc.WaitForExit(120000)) { return [pscustomobject]@{ Code = -1; Stdout = 'timeout' } }
@@ -121,7 +133,7 @@ try {
   $r = Invoke-Checker @('-Path', $ghost)
   Test-Result '11 路徑不存在 → exit 2,輸出含該路徑字串' $r 2 ([regex]::Escape($ghost) + ':0 PARSE') ''
   $r = Invoke-Checker @('-Path', "$aliasOk,$ghost")
-  Test-Result '11b 逗號清單(pwsh -File 子行程)中第二個不存在 → exit 2,輸出含第二個路徑' $r 2 ([regex]::Escape($ghost)) ''
+  Test-Result '11b 逗號清單(pwsh 子行程,單一字串參數)中第二個不存在 → exit 2,輸出含第二個路徑' $r 2 ([regex]::Escape($ghost)) ''
   $r = Invoke-Checker @('-Path', $aliasOk)
   Test-Result '11c 對照:路徑存在 → 不出現 PARSE' $r 0 '' 'PARSE'
 

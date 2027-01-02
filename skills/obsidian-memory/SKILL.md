@@ -149,7 +149,7 @@ Notes on the fields:
   ---
   ```
 - **source**(新建記憶必填)— 內容來源,取值規則見上方「再判來源」。放在 `metadata:` 底下、`type` 的下一行。本規則生效前建立的舊檔不回補,更新舊檔時也不補;但寫入 `external` 內容一律先問使用者,不論新舊檔。
-- **originSessionId**(新建記憶必填)— 寫入這則記憶的 session ID,放在 `metadata:` 底下(與現有記憶檔的位置一致)。取值:系統提示裡 Scratchpad 路徑 `…\Temp\claude\<專案目錄名>\<UUID>\scratchpad` 中的 `<UUID>`(2026-10-10 實查:與環境變數 `CLAUDE_CODE_SESSION_ID` 相同,`C:\Users\USER\.claude\projects\<專案目錄名>\<UUID>.jsonl` 就是該 session 的 transcript)。拿不到就寫 `unknown`,並在存檔確認訊息裡說明。更新既有記憶時保留原值,不覆寫;舊檔不回補。
+- **originSessionId**(新建記憶必填)— 寫入這則記憶的 session ID,放在 `metadata:` 底下(與現有記憶檔的位置一致)。取值:環境變數 `CLAUDE_CODE_SESSION_ID`(Bash 執行 `echo $CLAUDE_CODE_SESSION_ID`),`C:\Users\USER\.claude\projects\<專案目錄名>\<UUID>.jsonl` 就是該 session 的 transcript。不要從 Scratchpad 路徑抄:新版路徑是 `…\claude\s\<一串數字>\scratchpad`,那串數字對不到 transcript(2026-12-24 查到 2 則記憶因此追不回來源)。拿不到就寫 `unknown`,並在存檔確認訊息裡說明。更新既有記憶時保留原值,不覆寫;舊檔不回補。
 
 - **verified_at**(選填)— 重新查證過一則 project/reference 型記憶、內容仍正確時,寫頂層 `verified_at: YYYY-MM-DD`(內容有改就照常更新 `updated`)。沒寫時以 `updated` 當查證日。讀到這類記憶而查證日超過 90 天,`hooks\memory\read_hook.py` 會提醒引用前先查證;每日體檢的「## 記憶時效(腳本)」也會列重驗候選(識別鍵 `memory-reverify:<slug>`)。
 

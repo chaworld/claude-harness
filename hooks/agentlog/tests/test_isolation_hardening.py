@@ -18,8 +18,8 @@ class R7GitValidityTests(unittest.TestCase):
         self.addCleanup(cleanup_sandbox, self.sandbox)
 
     def test_r7_git_dir_without_head_is_not_a_repo(self) -> None:
-        # 實測 D:\iron-people\.git 只有一個空的 info 子資料夾、沒有 HEAD。
-        repo = self.sandbox.root / "fake-iron-people"
+        # 實測 D:\sample-app\.git 只有一個空的 info 子資料夾、沒有 HEAD。
+        repo = self.sandbox.root / "fake-sample-app"
         (repo / ".git" / "info").mkdir(parents=True, exist_ok=True)
         self.assertIsNone(agentlog.find_git_root(repo))
 
@@ -44,15 +44,15 @@ class R7GitValidityTests(unittest.TestCase):
         (repo / ".git").write_text(f"gitdir: {real_gitdir}\n", encoding="utf-8")
         self.assertEqual(agentlog.find_git_root(repo), repo.resolve())
 
-    def test_r5_iron_people_shape_falls_back_to_folder_name_project(self) -> None:
-        # 端到端重現「D:\iron-people 形狀」：.git 存在但無效 → 不是 repo → R5 用資料夾名。
-        repo = self.sandbox.root / "iron-people"
+    def test_r5_sample_app_shape_falls_back_to_folder_name_project(self) -> None:
+        # 端到端重現「D:\sample-app 形狀」：.git 存在但無效 → 不是 repo → R5 用資料夾名。
+        repo = self.sandbox.root / "sample-app"
         (repo / ".git" / "info").mkdir(parents=True, exist_ok=True)
         config = agentlog.load_config(str(self.sandbox.write_config()))
         routing = agentlog.resolve_routing(repo, config)
         self.assertFalse(routing.write_primary)
         self.assertTrue(routing.write_copy)
-        self.assertEqual(routing.project, "iron-people")
+        self.assertEqual(routing.project, "sample-app")
         self.assertEqual(routing.repo_root, "")
 
 

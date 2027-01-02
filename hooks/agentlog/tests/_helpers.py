@@ -182,7 +182,7 @@ def snapshot_tree(root: Path) -> dict[str, tuple[str, int, int]]:
 def copy_fixture(name: str, dest_dir: Path, new_name: str | None = None) -> Path:
     """把 tests/fixtures/<name> 複製一份到 dest_dir，回傳新路徑（供測試修改不影響原始夾具）。
 
-    警告：真實夾具裡每一行都還留著取樣機器當時的真實 cwd（例如 ``D:\\iron-people``、
+    警告：真實夾具裡每一行都還留著取樣機器當時的真實 cwd（例如 ``D:\\sample-app``、
     ``D:\\onedream``，這兩個在這台機器上剛好都是真的 git repo！）。R6 上路後，路由錨點
     改成直接採信 transcript 自己的 cwd 欄位——如果測試沒有覆寫掉它，agentlog 會把正本
     寫進那些「真的存在的」真實 repo 裡，而不是測試沙盒。任何要跑到 ``_write_outputs``
@@ -201,7 +201,7 @@ def copy_fixture_with_cwd_override(
 
     R6（2026-09-26 送驗前規格修正）之後，路由錨點固定採信 transcript 自己第一筆帶
     cwd 的行；真實夾具裡的 cwd 是取樣機器當時的真實路徑，其中至少兩個
-    （``D:\\iron-people``、``D:\\onedream``）在這台機器上剛好真的是 git repo。不覆寫掉
+    （``D:\\sample-app``、``D:\\onedream``）在這台機器上剛好真的是 git repo。不覆寫掉
     的話，任何非 --dry-run 的測試都可能把檔案寫進這些真實目錄，而不是測試沙盒。
     這支函式是唯一安全的用法：所有需要實際寫檔（非 dry-run）的端對端測試都必須用它，
     並傳入測試自己建立的沙盒路徑。

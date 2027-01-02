@@ -1,7 +1,7 @@
 """lessons_inject_hook.py -- SubagentStart hook。
 
 設計:docs\\designs\\2026-12-02-hook-python-改寫.md。只對會動手的助手(general-purpose、
-implementer、code-test、codex),依派工單內容的固定詞表(加上 cwd 的中文/WSL 特徵),
+implementer、code-test、codex、agy),依派工單內容的固定詞表(加上 cwd 的中文/WSL 特徵),
 比對 harness\\41-lessons.md 的條目標題;詞分數 = 1 / 命中該詞的標題數,條目分數 = 總和,
 達門檻(預設 1.1)才列,最多 3 條。派工單取自 transcript_path 檔尾(<= 512KB)由後往前
 最近一筆 subagent_type 等於 agent_type 的 Agent/Task tool_use(general-purpose 可省略)。
@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-_ALLOWED_TYPES = ('general-purpose', 'implementer', 'code-test', 'codex')
+_ALLOWED_TYPES = ('general-purpose', 'implementer', 'code-test', 'codex', 'agy')
 _VOCAB_TERMS = (
     'gradle', 'adb', 'android', 'apk', 'kotlin', 'pytest', 'ruff', 'npm', 'node', 'docker', 'wsl',
     'heredoc', 'CRLF', 'cp950', 'Word', 'docx', 'pptx', 'PDF', 'xlsx',

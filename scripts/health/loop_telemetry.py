@@ -317,8 +317,12 @@ def vault_search(name: str | None, inp: object) -> bool:
     return name in VAULT_TOOLS and any(VAULT_RE.search(s) for s in strings(inp))
 
 
-def scan_file(path: str, since: dt.date, until: dt.date, weeks: dict, samples: dict) -> None:
-    """掃描單一 transcript,把各指標累加進 weeks 與 samples。"""
+def scan_file(path: str, since: dt.date, until: dt.date, weeks: dict, samples: dict,
+              seen_turns: set[str]) -> None:
+    """掃描單一 transcript,把各指標累加進 weeks 與 samples。
+
+    seen_turns 是跨檔共用的訊息 uuid:resume 或 fork 會把舊訊息複製到新檔,M4 只算第一次。
+    """
     seen_ids = set()
     verifier = {}   # tool_use_id -> {"week","verdict","ts","line"}
     agent_ids = {}  # agentId -> tool_use_id
@@ -452,12 +456,16 @@ def scan_file(path: str, since: dt.date, until: dt.date, weeks: dict, samples: d
         compact = (bool(first.get("isCompactSummary"))
                    or any(x.startswith(COMPACT_PREFIX) for x in utexts))
         if not compact and not scheduled:
-            w["M4"]["den"] += 1
-            hit = next((x for x in utexts if M4_RE.search(x)), None)
-            if hit is not None:
-                w["M4"]["num"] += 1
-                add_sample("M4", t.line, hit)
             rtext = recall_text(utexts)
+            # M4 只算使用者親手打的字(2026-12-29 起):排除貼上內容、程式送出的訊息、複製的舊訊息
+            uid = first.get("uuid")
+            if first.get("turnOrigin") in (None, "human") and uid not in seen_turns:
+                w["M4"]["den"] += 1
+                if uid:
+                    seen_turns.add(uid)
+                if M4_RE.search(rtext):
+                    w["M4"]["num"] += 1
+                    add_sample("M4", t.line, rtext.strip())
             if re.search(RECALL_RE, rtext):
                 w["M8"]["den"] += 1
                 if not recalled:
@@ -482,8 +490,9 @@ def build(since: dt.date, until: dt.date, projects: str) -> dict:
     weeks, samples = {}, {m: [] for m in METRICS}
     cut = dt.datetime.combine(since, dt.time()).timestamp() - 86400
     files = sorted(f for f in glob.glob(projects) if os.path.getmtime(f) >= cut)
+    seen_turns: set[str] = set()
     for f in files:
-        scan_file(f, since, until, weeks, samples)
+        scan_file(f, since, until, weeks, samples, seen_turns)
     out_weeks = []
     for wk in sorted(weeks):
         w = weeks[wk]

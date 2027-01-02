@@ -2,13 +2,21 @@
 
 設計:C:\\Users\\USER\\.claude\\docs\\designs\\2026-12-01-memory-loop.md(P2-3)。
 掛在 PostToolUse matcher `Read|mcp__qmd__get|mcp__qmd__multi_get`。一律 fail-open:任何錯誤都 exit 0、不輸出。
+快速路徑:記憶筆路徑必含 memory 字樣,原始位元組沒有就直接結束,不載入 json/re/logging。
 """
 from __future__ import annotations
 
-import datetime as dt
-import json
-import os
 import sys
+
+_RAW: bytes | None = None
+if __name__ == "__main__":
+    _RAW = sys.stdin.buffer.read()
+    if b"memory" not in _RAW.lower() and b"\\u00" not in _RAW:
+        sys.exit(0)
+
+import datetime as dt  # noqa: E402
+import json  # noqa: E402
+import os  # noqa: E402
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import memory_common as mc  # noqa: E402
@@ -55,7 +63,7 @@ def notices(names: list[str], today: dt.date) -> list[str]:
 
 def main() -> int:
     """hook 進入點:讀 stdin,有提醒就輸出 additionalContext。"""
-    data = mc.read_stdin_json()
+    data = mc.read_stdin_json(_RAW)
     tool = str(data.get("tool_name") or "")
     blob = json.dumps(data.get("tool_input") or {}, ensure_ascii=False)
     if tool in QMD_TOOLS:

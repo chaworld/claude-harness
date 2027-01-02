@@ -8,5 +8,15 @@
     "check": "unmounted-hook",
     "path": "hooks/claim-guard.ps1",
     "reason": "claim-guard 去留要等 docs\\designs\\2026-12-01-loop-eval.md E1 的人工標註"
+  },
+  {
+    "check": "unmounted-hook",
+    "path": "hooks/lessons_inject_hook.py",
+    "reason": "使用者 2026-12-24 核准停用、沒有核准刪除;要刪時連同測試、quality.json、harness_guard、sync_share 的對應項目與本條一起刪"
+  },
+  {
+    "check": "unmounted-hook",
+    "path": "hooks/agentlog_repo_guard.py",
+    "reason": "不單獨掛載:由已掛載的 pitfall_guard.py 匯入使用(agent-logs 不進公開 repo 的檢查)"
   }
 ]

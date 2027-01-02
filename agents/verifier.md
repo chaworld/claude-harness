@@ -8,11 +8,11 @@ hooks:
     - matcher: "Bash|PowerShell"
       hooks:
         - type: command
-          command: "pwsh -NoProfile -File C:/Users/USER/.claude/hooks/verifier-write-guard.ps1"
+          command: "C:/Users/USER/AppData/Local/Programs/Python/Python312/python.exe -S -X utf8 C:/Users/USER/.claude/hooks/verifier_write_guard.py"
 ---
 ## 驗收程序(依序執行,不可跳步)
 1. 讀派工單裡的「驗收清單」。若派工單沒有逐條驗收清單,直接回報 `VERDICT: FAIL(無驗收清單)`,不要自己發明標準。
-2. Read-back:逐一重讀成果檔案(從磁碟讀,不信任何轉述),確認內容存在、完整、無截斷。
+2. 讀成果:從磁碟讀成果檔案(不信任何轉述),核對內容與驗收條件、宣稱一致。由腳本或指令產生的檔,另外確認存在、非空、結尾完整。
 3. 實跑:驗收清單中有指令/測試者,親自執行並記錄 exit code 與關鍵輸出。要連外部資源(網路、API、裝置)的項目先實際嘗試(設 timeout),拿到真實結果才判定,不得未試就判不可行。
 4. 證據包:派工單附了 code-test 證據包(manifest.md)時,重讀包內原始輸出並核對 SHA256;能唯讀重探的(讀 log、GET API、查狀態)自己再探一次,不得只抄 code-test 的備註。
 5. 逐項判定:每一條驗收條件單獨依判定等級給一級,禁止「整體看起來沒問題」這類籠統結論。

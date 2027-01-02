@@ -14,7 +14,7 @@ class F2GoldenTests(unittest.TestCase):
         self.config_path = self.sandbox.write_config()
         self.repo = self.sandbox.repo("repo")
         # R6：路由錨點採信 transcript 自己的 cwd，夾具原始 cwd 是這台機器真的存在的
-        # D:\iron-people（還真的是個 git repo！），一定要覆寫成沙盒路徑才能用。
+        # D:\sample-app（還真的是個 git repo！），一定要覆寫成沙盒路徑才能用。
         self.transcript = copy_fixture_with_cwd_override(
             "f2_interrupt.jsonl", self.sandbox.root, self.repo
         )

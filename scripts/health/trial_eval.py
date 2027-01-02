@@ -86,14 +86,23 @@ def _is_scheduled(path: str, projects_dir: str, cache: dict[str, bool]) -> bool:
     return cache[path]
 
 
-def _correction_text(turn: lt.Turn) -> str | None:
-    """回合起點若是使用者自己打的糾正,回傳命中的那段文字;否則 None。"""
+def _human_text(turn: lt.Turn, corrections_only: bool) -> str | None:
+    """回合起點若是使用者親手打的字,回傳去掉貼上內容後的文字;否則 None。
+
+    自動對話(claude -p 實驗、程式送出的訊息)的 turnOrigin 不是 human;舊版紀錄沒有這個欄位,照舊算使用者。
+    corrections_only 為 True 時,只回傳命中糾正詞的那一段。
+    """
     first = turn.rows[0][1]
+    if first.get("turnOrigin") not in (None, "human"):
+        return None
     utexts = [x for x in lt.text_blocks(lt.content_of(first))
               if not x.startswith("<system-reminder")]
     if first.get("isCompactSummary") or any(x.startswith(lt.COMPACT_PREFIX) for x in utexts):
         return None
-    return next((x for x in utexts if lt.M4_RE.search(x)), None)
+    own = [t for t in (mc.clean_prompt(x).strip() for x in utexts) if t]
+    if corrections_only:
+        return next((t for t in own if lt.M4_RE.search(t)), None)
+    return "\n".join(own) or None
 
 
 def _turn_has_landing(turn: lt.Turn) -> bool:
@@ -106,13 +115,15 @@ def _turn_has_landing(turn: lt.Turn) -> bool:
     return False
 
 
-def collect_corrections(projects_dir: str, since: dt.date, until: dt.date) -> list[dict]:
-    """掃非排程 session,收集窗口內(含兩端)的糾正回合。
+def collect_corrections(projects_dir: str, since: dt.date, until: dt.date,
+                        corrections_only: bool = True) -> list[dict]:
+    """掃非排程 session,收集窗口內(含兩端)使用者親手打的糾正回合。
 
     Args:
         projects_dir: transcript 根目錄(<dir>\\<專案>\\*.jsonl)。
         since: 起日(含)。
         until: 迄日(含)。
+        corrections_only: False 時收全部使用者訊息(算復發用:重複抱怨常常不帶「不對、重來」這類詞)。
 
     Returns:
         每筆含 date、project、text、path、line、landed(同回合是否寫了通則落點),依時間排序。
@@ -134,7 +145,7 @@ def collect_corrections(projects_dir: str, since: dt.date, until: dt.date) -> li
             day = t.start.date()
             if not since <= day <= until:
                 continue
-            hit = _correction_text(t)
+            hit = _human_text(t, corrections_only)
             if hit is None:
                 continue
             landed = _turn_has_landing(t)
@@ -228,9 +239,11 @@ def load_trials(memory_dir: str) -> list[dict]:
         memory_dir: 記憶資料夾。
 
     Returns:
-        每筆含 slug、created、until、regex(編譯後或 None)、error(欄位問題說明或 None)。
+        每筆含 slug、created、until、regex(編譯後或 None)、error(欄位問題說明或 None)、
+        indexed(MEMORY.md 有沒有它的索引行)。
     """
     trials: list[dict] = []
+    index = mc.read_note(os.path.join(memory_dir, mc.INDEX_NAME)) or ""
     for path in sorted(glob.glob(os.path.join(memory_dir, "*.md"))):
         slug = os.path.basename(path)
         if slug == mc.INDEX_NAME or slug.startswith("_"):
@@ -254,7 +267,7 @@ def load_trials(memory_dir: str) -> list[dict]:
             except re.error:
                 error = "recur_re 無效"
         trials.append({"slug": slug, "created": created, "until": until, "regex": regex,
-                       "error": error})
+                       "error": error, "indexed": f"]({slug})" in index})
     return trials
 
 
@@ -276,7 +289,7 @@ def build_report(trials: list[dict], events: list[dict], reads: dict[str, list[d
 
     Args:
         trials: load_trials 的結果。
-        events: 糾正回合(collect_corrections 的結果,含有存與沒存)。
+        events: 使用者訊息(collect_corrections 以 corrections_only=False 收集的結果)。
         reads: count_reads 的結果。
         today: 基準日。
         skip_warns: skip_list_warnings 的結果。
@@ -293,9 +306,10 @@ def build_report(trials: list[dict], events: list[dict], reads: dict[str, list[d
             lines.append(f"- {name}:{t['error']},跳過")
             continue
         created, until = t["created"], t["until"]
-        hits = sorted({e["date"] for e in events
-                       if created < e["date"] <= today and t["regex"].search(e["text"])})
-        recur = [e for e in events if created < e["date"] <= today and t["regex"].search(e["text"])]
+        # 同一天重送同一段文字(中斷後再送)只算一次
+        recur = list({(e["date"], e["text"]): e for e in events
+                      if created < e["date"] <= today and t["regex"].search(e["text"])}.values())
+        hits = sorted({e["date"] for e in recur})
         n_reads = sum(1 for d in reads.get(slug, []) if created < d <= today)
         if hits and hits[-1] == today - dt.timedelta(days=1):
             fresh = sum(1 for e in recur if e["date"] == hits[-1])
@@ -304,6 +318,9 @@ def build_report(trials: list[dict], events: list[dict], reads: dict[str, list[d
         if today == until + dt.timedelta(days=1):
             if recur:
                 lines.append(f"- {name}:試用結束仍復發(復發 {len(recur)} 次,reads {n_reads}),不晉升")
+            elif n_reads == 0 and t["indexed"]:
+                lines.append(f"- {name}:只送達索引行(試用期間沒開過全文),0 次復發;"
+                             f"規則要能只看索引行就照做")
             elif n_reads == 0:
                 lines.append(f"- {name}:未送達(試用期間 reads 0),改 description 或觸發詞")
             else:
@@ -382,7 +399,8 @@ def main(argv: list[str] | None = None) -> int:
         valid = [t for t in trials if not t["error"]]
         events: list[dict] = []
         if valid:
-            events = collect_corrections(a.projects_dir, min(t["created"] for t in valid), a.today)
+            events = collect_corrections(a.projects_dir, min(t["created"] for t in valid), a.today,
+                                         corrections_only=False)
         reads = count_reads(a.projects_dir, {t["slug"] for t in valid}) if valid else {}
         warns = skip_list_warnings(a.skip_list, a.today) if a.skip_list else []
         replace_section(a.report, build_report(trials, events, reads, a.today, warns))

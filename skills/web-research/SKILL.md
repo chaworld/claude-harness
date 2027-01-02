@@ -22,7 +22,7 @@ STATUS: final
        → 網路軌(其餘一切網路查證/研究 → 下面四檔,本檔主體)
 ```
 
-內部軌與文件軌是**單一真相源**,判準不在本檔重複,觸發即回 CLAUDE.md「工具環境備忘」與 context7。以下四檔只管網路軌。
+內部軌與文件軌是**單一真相源**,判準不在本檔重複,觸發即回 CLAUDE.md「第二大腦」的先搜再答(vault、記憶)、規則 4(repo)與 context7。以下四檔只管網路軌。
 
 ### 四檔訊號表
 
@@ -48,15 +48,11 @@ STATUS: final
 | L2/L3(S1/S2 研究 agent) | `firecrawl search`(每次 2 credits) | `firecrawl scrape`(SPA 頁加 `--wait-for 3000`,L21;不用 `--query`,它每次多花 5 credits) |
 | 任一檔 firecrawl 報錯、credits 用光、被權限層擋下(L26) | 退回 WebSearch | 退回 WebFetch,回報中註明「firecrawl 失敗:<錯誤訊息一句話>」 |
 
-判準只看檔位:簡單任務 = L1 = WebSearch;其餘一律 firecrawl。使用者直接給 URL 要讀內容的,不屬本檔分級,照 CLAUDE.md「工具環境備忘」用 firecrawl。
+判準只看檔位:簡單任務 = L1 = WebSearch;其餘一律 firecrawl。使用者直接給 URL 要讀內容的,不屬本檔分級,照 CLAUDE.md「工具路由」用 firecrawl。
 
 ### L1 硬規則
 
 L1 = 1 次 WebSearch,看 snippet 直接答。**要發第二次 WebSearch = 已是 L2**,禁止在主 context 續查——沒有隔離保護的連續查詢,污染 context 又不省成本。**前置步驟**:`WebSearch`/`WebFetch` 屬 deferred 工具,呼叫前須先 `ToolSearch("select:WebSearch,WebFetch")` 載入 schema;派 S1/S2 時此步驟要寫進派工單,subagent 同樣受限。
-
-**模型條件**(依指揮官 system prompt 載明的當下模型判定,不寫死;settings.json 自 2026-10-19 起無 `model` 鍵,不能拿來判定):
-- 指揮官是 opus/sonnet → L1 inline 執行,不 spawn。
-- 指揮官是 fable → **不 inline**,改派 1 個 sonnet 單兵執行這次 L1(10-dispatch §3.5 條款 2:Fable-5 不下場、不做雜事);此單兵仍算 L1 份量(1 次 WebSearch 即回,不套用 S2 全套派工單規格),不計入 §2 的 L2/L3 agent 預算。
 
 ### 覆寫詞
 
@@ -68,10 +64,10 @@ L1 = 1 次 WebSearch,看 snippet 直接答。**要發第二次 WebSearch = 已�
 ## 2. 預算
 
 **單次**:
-- L1 = 0 agent(inline,或 fable 模型條件下的 1 個 sonnet 單兵)。
+- L1 = 0 agent(指揮官自己查)。
 - L2 = 1 agent(researcher ×1,S2)。
 - L3 ≤ 8 agent(3 個 scout + 1-2 個 researcher + 重派備裕 + 可選 codex;指揮官綜合是 inline,不佔額度)。
-- credits:開派 L2/L3 前,指揮官用「各 agent 的 step budget 加總 × 2」估 credits 上界(step budget 見下方調參表:scout 4、researcher 10);估值 >200 先照 20-judgment H2 問使用者。
+- credits:開派 L2/L3 前,指揮官用「各 agent 的 firecrawl 呼叫上限加總 × 2」估 credits 上界(上限見下方調參表:scout 6、researcher 15);估值 >200 先照 20-judgment H2 問使用者。
 - 實作期(寫程式/改設定)的 verifier 屬工程驗收,不算研究預算;研究產出本身非工程物,不派 verifier(CLAUDE.md 鐵律 3),品質由 §3 證據契約 + codex 抽驗承擔。
 
 **Session 級**:
@@ -83,9 +79,9 @@ L1 = 1 次 WebSearch,看 snippet 直接答。**要發第二次 WebSearch = 已�
 
 | 參數 | 起始值 | 調整訊號 |
 |---|---|---|
-| scout 數量(L3 Wave1) | 3(上限 5,超過須寫理由) | 常有面向沒覆蓋 → 加(不得超過 5);常重複 → 減 |
-| scout step budget | 4 | — |
-| researcher step budget | 10 | 沒查完就收斂 → 15;繞圈 → 6 |
+| scout 數量(L3 Wave1) | 3(最多 5,超過 3 須寫理由) | 常有面向沒覆蓋 → 加(不得超過 5);常重複 → 減 |
+| scout 的 firecrawl 呼叫上限(search 加 scrape) | 6 | — |
+| researcher 的 firecrawl 呼叫上限(search 加 scrape) | 15 | 沒查完就收斂 → 20;繞圈 → 10 |
 | L3 觸發門檻 | 見 §1 四檔訊號表 | L3 佔比 >15% → 收緊 |
 
 **收緊規則**:連續兩週檢視 L3 佔比;>15% 時把原本判 L3 的模糊案例下修為 L2(收緊路由判準),不加新機制、不加模型層。

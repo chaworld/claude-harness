@@ -1,13 +1,15 @@
-# test-verifier-write-guard.ps1 — feeds JSON to verifier-write-guard.ps1 via pipe and checks $LASTEXITCODE
+# test-verifier-write-guard.ps1 — feeds JSON to verifier_write_guard.py via pipe and checks $LASTEXITCODE
 # Run: pwsh -NoProfile -File C:\Users\USER\.claude\hooks\tests\test-verifier-write-guard.ps1
 # Part 1: replay every Bash/PowerShell command from four real verifier transcripts (expect exactly one block: the 'cat > verifier-summary.txt' call).
 # Part 2: synthetic cases from proposal P11-b (block / allow / fail-closed).
-$guard = 'C:\Users\USER\.claude\hooks\verifier-write-guard.ps1'
+param([string]$GuardPath = 'C:\Users\USER\.claude\hooks\verifier_write_guard.py')
+$guard = $GuardPath
+$pyExe = 'C:\Users\USER\AppData\Local\Programs\Python\Python312\python.exe'
 $corpusDir = 'C:\Users\USER\.claude\projects\C--Users-USER-Desktop\0f8a3187-28a2-4704-824a-8ae0e7e8d283\subagents'
 $corpusFiles = @('agent-ac06414b2f17bc1db.jsonl', 'agent-a632eb41d6dc4364f.jsonl', 'agent-a8574a2c85206babd.jsonl', 'agent-a43705cbf721252bd.jsonl')
 
 function Invoke-Guard([string]$json) {
-  $null = $json | pwsh -NoProfile -File $guard 2>$null
+  $null = $json | & $pyExe -S -X utf8 $guard 2>$null
   return $LASTEXITCODE
 }
 
@@ -63,6 +65,7 @@ Write-Output '=== Part 2: synthetic cases ==='
 
 $cases = @(
   # must block
+  @{ Name = 'duplicate keys, case only'; Expect = 2; Json = '{"tool_input":{"command":"ls","Command":"rm x"}}' },
   @{ Name = 'echo redirect';            Expect = 2; Json = (Cmd 'echo x > f.txt') },
   @{ Name = 'cat heredoc to file';      Expect = 2; Json = (Cmd ("cat > f <<'EOF'" + $lf + 'hello' + $lf + 'EOF')) },
   @{ Name = 'tee';                      Expect = 2; Json = (Cmd 'tee f') },

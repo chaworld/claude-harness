@@ -12,7 +12,7 @@
 #       期望集合只來自 settings 與 agents 實檔,本檔不另寫一份 guard 清單;抽到的路徑(不含伴隨檔)少於 8 個視為解析失敗,防止抽到 0 個的假綠燈。
 #   (b) 行為:(a) 的每個路徑與 17 個既有受保護路徑 → 餵 Edit 的 JSON 給 guard,預期 exit 2;3 個無關路徑預期 exit 0;
 #       另有 1 個 cp950 案例:中文 new_string 在「另開的 cp950 隱藏主控台」跑(系統碼頁 950,L110/L201/L226),先斷言子主控台 CodePage = 950。
-# 全程只讀檔、只起子行程餵 stdin(guard 本身不寫檔),不產生暫存檔。
+# 全程只讀檔、只起子行程餵 stdin(guard 本身不寫檔);「別的專案」段落會在系統暫存區建一個 hg-* 資料夾,結束時刪除。
 #   受測的是 harness_guard.py,保護清單由 `--dump-protected` 取得。
 #   -SettingsPath、-AgentsDir:漂移檢查讀的 settings.json 與 agents 資料夾,預設正本;套用前驗證新配置時指到暫存副本。
 param(
@@ -54,8 +54,8 @@ $existingProtected = @(
   'C:\Users\USER\.claude\agents\scout.md',
   'C:\Users\USER\.claude\agents\verifier.md',
   'C:\Users\USER\.claude\agents\code-test.md',
-  'C:\Users\USER\.claude\hooks\code-test-write-guard.ps1',
-  'C:\Users\USER\.claude\hooks\verifier-write-guard.ps1',
+  'C:\Users\USER\.claude\hooks\code_test_write_guard.py',
+  'C:\Users\USER\.claude\hooks\verifier_write_guard.py',
   'C:\Users\USER\.claude\hooks\harness_guard.py',
   'C:\Users\USER\.claude\hooks\secret_guard.py',
   'C:\Users\USER\.claude\hooks\agent_model_guard.py',
@@ -66,7 +66,11 @@ $existingProtected = @(
   'C:\Users\USER\.claude\hooks\hook-health-check.ps1',
   'C:\Users\USER\.claude\hooks\lessons-id-hook.ps1',
   'C:\Users\USER\.claude\hooks\done_gate.py',
-  'C:\Users\USER\.claude\hooks\done_gate.json'
+  'C:\Users\USER\.claude\hooks\done_gate.json',
+  'C:\Users\USER\.claude\hooks\layout_gate.py',
+  'C:\Users\USER\.claude\hooks\layout_gate.json',
+  'C:\Users\USER\.claude\hooks\stop_judge.py',
+  'C:\Users\USER\.claude\hooks\stop_judge.json'
 )
 
 # 不該被擋的路徑:lessons 檔、本測試檔自己、無關的設定檔。
@@ -294,6 +298,41 @@ if ($gateOk) {
     foreach ($x in $allowPaths) {
       $r = Invoke-Guard (ConvertTo-EditPayload $x 'b')
       Add-CaseResult "[放行] $x" '0' ([string]$r.Code) ($r.Code -eq 0 -and $r.Stderr -eq '' -and $r.Stdout -eq '') ("stderr=[{0}] stdout=[{1}]" -f $r.Stderr.Trim(), $r.Stdout.Trim())
+    }
+
+    # 別的專案:CLAUDE.md 與同名 agent 放行,settings.json 照擋;換寫法指到使用者層也要擋。
+    $projDir = Join-Path ([System.IO.Path]::GetTempPath()) ('hg-' + [guid]::NewGuid().ToString('N'))
+    $projClaude = Join-Path $projDir '.claude'
+    $projMd = Join-Path $projClaude 'CLAUDE.md'
+    $projLink = Join-Path $projDir 'linked\.claude\CLAUDE.md'
+    try {
+      $null = New-Item -ItemType Directory -Path $projClaude, (Split-Path $projLink)
+      [System.IO.File]::WriteAllText($projMd, 'x', $utf8)
+      [System.IO.File]::WriteAllText((Join-Path $projDir 'origin.md'), 'x', $utf8)
+      $null = New-Item -ItemType HardLink -Path $projLink -Target (Join-Path $projDir 'origin.md')
+      $projCases = @(
+        @{ N = '專案 CLAUDE.md'; E = 0; I = @{ file_path = $projMd; content = 'x' } },
+        @{ N = '專案同名 agent(檔案還不存在)'; E = 0; I = @{ file_path = (Join-Path $projClaude 'agents\verifier.md'); content = 'x' } },
+        @{ N = '專案 settings.json 只改權限仍擋'; E = 2; I = @{ file_path = (Join-Path $projClaude 'settings.json'); content = '{"permissions":{}}' } },
+        @{ N = '硬連結的 CLAUDE.md'; E = 2; I = @{ file_path = $projLink; content = 'x' } },
+        @{ N = '路徑含空字元'; E = 2; I = @{ file_path = ('D:\a' + [char]0 + '\.claude\CLAUDE.md'); content = 'x' } },
+        @{ N = '換寫法:中段句點'; E = 2; I = @{ file_path = 'C:\Users.\USER\.claude\CLAUDE.md'; content = 'x' } },
+        @{ N = '換寫法:junction'; E = 2; I = @{ file_path = 'C:\Documents and Settings\USER\.claude\CLAUDE.md'; content = 'x' } },
+        @{ N = '換寫法:短檔名'; E = 2; I = @{ file_path = 'C:\DOCUME~1\USER\.claude\agents\verifier.md'; content = 'x' } },
+        @{ N = '換寫法:.. 繞路'; E = 2; I = @{ file_path = 'C:\Users\USER\Desktop\..\.claude\CLAUDE.md'; content = 'x' } },
+        @{ N = '換寫法:保護檔 .. 繞路'; E = 2; I = @{ file_path = 'C:\Users\USER\.claude\hooks\tests\..\harness_guard.py'; content = 'x' } },
+        @{ N = '換寫法:相對路徑 ..'; E = 2; I = @{ file_path = '..\.claude\CLAUDE.md'; content = 'x' } },
+        @{ N = '換寫法:相對路徑 .'; E = 2; I = @{ file_path = '.\.claude\agents\scout.md'; content = 'x' } },
+        @{ N = '換寫法:沒寫磁碟代號'; E = 2; I = @{ file_path = '\nope\.claude\CLAUDE.md'; content = 'x' } },
+        @{ N = '換寫法:網路路徑'; E = 2; I = @{ file_path = '\\localhost\C$\Users\USER\.claude\CLAUDE.md'; content = 'x' } },
+        @{ N = '換寫法:使用者層裡再一層 .claude'; E = 2; I = @{ file_path = 'C:\Users\USER\.claude\.claude\CLAUDE.md'; content = 'x' } }
+      )
+      foreach ($c in $projCases) {
+        $r = Invoke-Guard ([ordered]@{ tool_name = 'Write'; tool_input = $c.I } | ConvertTo-Json -Compress -Depth 5)
+        Add-CaseResult ("[別的專案] {0}" -f $c.N) ([string]$c.E) ([string]$r.Code) ($r.Code -eq $c.E) ("stderr=[{0}]" -f $r.Stderr.Trim())
+      }
+    } finally {
+      if (Test-Path -LiteralPath $projDir) { [System.IO.Directory]::Delete($projDir, $true) }
     }
 
     # 邊界案例:空 stdin、壞 JSON(內容為 `{`)→ fail-open exit 0,stderr 不可有 Traceback。

@@ -1,20 +1,28 @@
 """repeat_mistake_hook.py -- 重複踩坑提醒 hook。
 
 設計:docs\\designs\\2026-12-02-hook-python-改寫.md。命令列參數沿用 .ps1 的拼法:
-  -Mode Bang   (Stop):助手回覆裡出現給使用者的 `!` 前綴指令且內含 PowerShell 語法
-                       -> stderr 提醒 + exit 2(L67 L80 L95 L142)。
   -Mode Unlock (PreToolUse, Bash|PowerShell):指令同時含 .unlock 與刪除動作
                        -> stdout 輸出 additionalContext 提醒(只提醒不擋,L251 L253)。
   -HitsLog <路徑>:命中紀錄(jsonl)檔;空字串表示不寫。
+快速路徑:原始位元組沒有 .unlock 就直接結束,不載入 json/re。
+原本的 -Mode Bang(Stop,`!` 前綴提醒)2026-12-24 停用:30 天命中 0 次。
 Mode 的值分大小寫(與 .ps1 的 -cne 相同),其他值一律 exit 0。
 任何例外 fail-open(exit 0、不輸出)。只用標準庫。
 """
-import json
-import os
-import re
 import sys
 
-_TAIL_BYTES = 512 * 1024
+_RAW = None
+if __name__ == '__main__':
+    _RAW = sys.stdin.buffer.read()
+    # \xe2\x84\xaa 是 U+212A:str.lower() 會變成 k,bytes.lower() 不會
+    if (b'.unlock' not in _RAW.lower() and b'\\u' not in _RAW
+            and b'\xe2\x84\xaa' not in _RAW):
+        sys.exit(0)
+
+import json  # noqa: E402
+import os  # noqa: E402
+import re  # noqa: E402
+
 _SHORT_LEN = 80
 _REPLACEMENT = chr(0xFFFD)
 _BOM = chr(0xFEFF)
@@ -29,12 +37,6 @@ _WS = ''.join('\\x%02x' % c if c < 0x100 else '\\' + 'u%04x' % c for c in _WS_CP
 _S = '[' + _WS + ']'
 
 # ---- 正規表示式(逐條對應 .ps1) ----
-_CMDLET = '(Get|Set|New|Remove|Select|Add|Test|Copy|Move|Invoke|Start|Stop|Out)-[A-Z][a-z]+'
-_RE_BANG_LINE = '^' + _S + '*!' + _S + '?(' + _CMDLET + r'|\$env:)'
-_RE_BANG_INLINE = '`' + _S + '*!' + _S + '?(' + _CMDLET + r'|\$env:)'
-_RE_FENCE = '^' + _S + '*(```|~~~)' + _S + '*([A-Za-z0-9_+-]*)'
-_RE_SKIP_LANG = '^(?:powershell|pwsh|ps1|ps|psm1)$'
-_RE_LINE_SPLIT = r'\r?\n'
 _RE_ISOLATED_CWD = 'eval-cwd|bench-runs|-scratchpad-'
 _RE_DELETE = '(?i)(^|[' + _WS + r';&|(])(rm|del|ri)' + _S + r'|\bunlink\b|Remove-Item'
 
@@ -99,15 +101,6 @@ def _pstr(value: object) -> str:
     return ''
 
 
-def _jstr(obj: object, key: str) -> str:
-    """取 JSON 物件的字串欄位;不是物件或欄位不是字串就回空字串。"""
-    if isinstance(obj, dict):
-        value = obj.get(key)
-        if isinstance(value, str):
-            return value
-    return ''
-
-
 def _json_compact(obj: object) -> str:
     """壓縮 JSON;U+2028/2029 比照 PowerShell 的 ConvertTo-Json 轉成 \\u 跳脫。"""
     text = json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
@@ -143,99 +136,6 @@ def _write_hit_log(hits_log: str, hook_name: str, session_id: str, detail: str) 
         pass
 
 
-def _read_tail_text(path: str, max_bytes: int) -> str:
-    """讀檔案最後 max_bytes 位元組;切點落在行中間時丟掉第一個不完整行。"""
-    with open(path, 'rb') as handle:
-        handle.seek(0, 2)
-        length = handle.tell()
-        start = max(0, length - max_bytes)
-        handle.seek(start)
-        data = handle.read(length - start)
-    text = data.decode('utf-8', errors='replace')
-    if start > 0:
-        newline = text.find('\n')
-        text = text[newline + 1:] if newline >= 0 else ''
-    return text
-
-
-def _last_assistant_text(transcript_path: str) -> str:
-    """讀 transcript 檔尾,回傳最後一筆 assistant 訊息裡所有 text 區塊串接的文字。"""
-    if not transcript_path or not os.path.isfile(transcript_path):
-        return ''
-    lines = _read_tail_text(transcript_path, _TAIL_BYTES).split('\n')
-    for line in reversed(lines):
-        if 'assistant' not in line or '"text"' not in line:
-            continue
-        try:
-            root = json.loads(line.strip(_WS_CHARS))
-        except ValueError:
-            continue
-        if _jstr(root, 'type').lower() != 'assistant':
-            continue
-        message = root.get('message') if isinstance(root, dict) else None
-        content = message.get('content') if isinstance(message, dict) else None
-        if content is None:
-            continue
-        parts: list[str] = []
-        if isinstance(content, str):
-            parts.append(content)
-        elif isinstance(content, list):
-            for item in content:
-                if _jstr(item, 'type').lower() == 'text':
-                    parts.append(_jstr(item, 'text') + '\n')
-        joined = ''.join(parts)
-        if joined:
-            return joined
-    return ''
-
-
-def _find_bang_powershell(text: str) -> str | None:
-    """找出給使用者的 `!` 前綴指令含 PowerShell 語法的那一行(已 Trim);沒有回 None。"""
-    in_fence = False
-    skip_fence = False
-    for line in re.split(_RE_LINE_SPLIT, text, flags=re.IGNORECASE):
-        fence = re.search(_RE_FENCE, line)
-        if fence:
-            if not in_fence:
-                in_fence = True
-                skip_fence = re.search(_RE_SKIP_LANG, fence.group(2), re.IGNORECASE) is not None
-            else:
-                in_fence = False
-                skip_fence = False
-            continue
-        if in_fence and skip_fence:
-            continue
-        if re.search(_RE_BANG_LINE, line):
-            return line.strip(_WS_CHARS)
-        if re.search(_RE_BANG_INLINE, line):
-            return line.strip(_WS_CHARS)
-    return None
-
-
-def _run_bang(payload: dict, session_id: str, hits_log: str) -> int:
-    """Stop 事件:偵測 `!` 前綴 PowerShell 指令,命中則寫 stderr 並回 2。"""
-    if payload.get('stop_hook_active') is True:
-        return 0
-    text = _pstr(payload.get('last_assistant_message'))
-    if not text:
-        text = _last_assistant_text(_pstr(payload.get('transcript_path')))
-    if not text:
-        return 0
-    hit = _find_bang_powershell(text)
-    if not hit:
-        return 0
-    short = _head(hit, _SHORT_LEN)
-    _write_hit_log(hits_log, 'repeat-mistake-bang', session_id, short)
-    message = ('repeat-mistake: 你剛才給使用者的 `!` 前綴指令含 PowerShell 語法(' + short + ')。\n'
-               '`!` 前綴走 Bash,PowerShell cmdlet 在裡面會失敗;'
-               '而且桌面 app 的 Code 分頁根本不會執行 `!` 指令(L67、L80、L95、L142)。\n'
-               '請改寫:要使用者貼的指令放進 fenced bash 區塊(用 bash 語法),'
-               '或明講請使用者自己開 PowerShell 視窗執行,不要再用 `!` 前綴。')
-    sys.stderr.buffer.write(_utf8(message + '\n'))
-    sys.stderr.buffer.flush()
-    return 2
-
-
 def _run_unlock(payload: dict, session_id: str, hits_log: str) -> int:
     """PreToolUse 事件:指令同時含 .unlock 與刪除動作時,輸出 additionalContext 提醒。"""
     tool_input = payload.get('tool_input')
@@ -258,9 +158,10 @@ def main() -> int:
         args = _parse_args(sys.argv[1:])
         mode = args.get('mode', '')
         hits_log = args['hitslog'] if 'hitslog' in args else _default_hits_log()
-        if mode not in ('Bang', 'Unlock'):
+        if mode != 'Unlock':
             return 0
-        raw = sys.stdin.buffer.read().decode('utf-8', errors='replace')
+        data = sys.stdin.buffer.read() if _RAW is None else _RAW
+        raw = data.decode('utf-8', errors='replace')
         if raw[:1] == _BOM:
             raw = raw[1:]
         if not raw:
@@ -271,8 +172,6 @@ def main() -> int:
         if re.search(_RE_ISOLATED_CWD, _pstr(payload.get('cwd')), re.IGNORECASE):
             return 0
         session_id = _pstr(payload.get('session_id'))
-        if mode == 'Bang':
-            return _run_bang(payload, session_id, hits_log)
         return _run_unlock(payload, session_id, hits_log)
     except Exception:  # noqa: BLE001 -- 設計規定 fail-open:出錯就放行
         return 0

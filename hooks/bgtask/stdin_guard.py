@@ -9,13 +9,22 @@ design: C:\\Users\\USER\\.claude\\docs\\designs\\2026-12-02-bg-task-watch.md):
 Rule (design §A): only commands that lose </dev/null are checked; only readers with evidence are
   listed (cat/tac: L313; python/py/node with no script or `-`: same shape).  Exit 2 + stderr when
   found.
+Fast path: LOSES_DEVNULL needs a `<`; a payload without one (raw or \\u00xx-escaped) exits before
+  json/re/shlex are imported.
 Fail-open: any exception -> exit 0.  Standard library only (runs before every Bash call).
 """
-import json
-import re
-import shlex
 import sys
-from collections.abc import Iterator
+
+_RAW = None
+if __name__ == '__main__':
+    _RAW = sys.stdin.buffer.read()
+    if b'<' not in _RAW and b'\\u00' not in _RAW:
+        sys.exit(0)
+
+import json  # noqa: E402
+import re  # noqa: E402
+import shlex  # noqa: E402
+from collections.abc import Iterator  # noqa: E402
 
 LOSES_DEVNULL = re.compile(r"<<|(^|\s)<")
 HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\2")
@@ -169,7 +178,8 @@ def build_message(hits: list[tuple[str, str]]) -> str:
 def main() -> int:
     """hook 進入點;任何例外都回傳 0(fail-open)。"""
     try:
-        raw = sys.stdin.buffer.read().decode('utf-8', errors='replace')
+        data = sys.stdin.buffer.read() if _RAW is None else _RAW
+        raw = data.decode('utf-8', errors='replace')
         if not raw.strip():
             return 0
         payload = json.loads(raw)

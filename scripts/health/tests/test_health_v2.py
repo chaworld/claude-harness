@@ -71,6 +71,25 @@ class TestMainCtxMedianOpus(Base):
         self.assertEqual(usage_scan.main_ctx_median_opus(self.pdir, self.cut), 1000)
 
 
+class TestEditKind(unittest.TestCase):
+    """改檔目標分類(M1 元工程占比的分子與分母)。"""
+
+    def test_kinds(self):
+        home = "C:\\Users\\USER\\.claude"
+        for path, want in (
+                (home + "\\hooks\\a.py", "harness"),
+                ("c:/users/user/.claude/CLAUDE.md", "harness"),
+                (home + "\\worktrees\\x\\harness\\a.md", "harness"),
+                (home + "\\projects\\C--\\memory\\a.md", None),
+                (home + "\\progress\\a.md", None),
+                ("D:\\onedream\\30-39 Resources\\Claude Memory\\a.md", None),
+                ("C:\\Users\\USER\\AppData\\Local\\Temp\\claude\\x.py", None),
+                ("C:\\Users\\USER\\sample-fleet\\.claude\\worktrees\\w\\a.py", "project"),
+                ("C:\\Users\\USER\\.claude-other\\a.py", "project"),
+                ("", None)):
+            self.assertEqual(usage_scan.edit_kind(path, home), want, path)
+
+
 class TestDispatches(Base):
     def _agent(self, name, atype, model=None):
         base = os.path.join(self.proj, "s1", "subagents", f"agent-{name}")
@@ -149,6 +168,36 @@ class TestStaleProposals(Base):
         self._prop("approved.md", "# t\n狀態:已核准(第 3 版)\n", 20)
         self.assertEqual(self._stale(), ["approved.md"])
 
+    def test_require_status_skips_files_without_status_line(self):
+        # 專案 docs/designs 也放派工單;沒有狀態行的不算,有狀態行的照舊判
+        self._prop("brief.md", "# 派工單\n【背景】\n", 20, sub="designs")
+        self._prop("design.md", "# t\n狀態:已核准 ・ 日期:2026-12-01\n", 20, sub="designs")
+        d = [os.path.join(self.tmp, "designs")]
+        self.assertEqual(health_check.stale_proposal_files(d, require_status=True), ["design.md"])
+        self.assertEqual(health_check.stale_proposal_files(d), ["brief.md", "design.md"])
+
+
+class TestProjectDesignDirs(Base):
+    def _cfg(self, globs):
+        p = os.path.join(self.tmp, "design_dirs.json")
+        with open(p, "w", encoding="utf8") as f:
+            json.dump({"globs": globs}, f)
+        return p
+
+    def test_missing_config_returns_empty(self):
+        self.assertEqual(health_check.project_design_dirs(
+            os.path.join(self.tmp, "nope.json"), []), [])
+
+    def test_labels_dedupes_and_skips(self):
+        for name in ("alpha", "beta", "home"):
+            os.makedirs(os.path.join(self.tmp, "w", name, "docs", "designs"))
+        os.makedirs(os.path.join(self.tmp, "w", "gamma", "docs"))  # 沒有 designs 子目錄
+        pat = os.path.join(self.tmp, "w", "*", "docs", "designs")
+        skip = [os.path.join(self.tmp, "w", "home", "docs", "designs").upper()]
+        got = health_check.project_design_dirs(self._cfg([pat, pat]), skip)
+        self.assertEqual([p for p, _ in got], ["alpha", "beta"])
+        self.assertTrue(all(os.path.isabs(d) for _, d in got))
+
 
 class TestDispatchStats(unittest.TestCase):
     def test_empty_gives_none_and_zero(self):
@@ -208,6 +257,21 @@ class TestUsageScanMain(Base):
         self.assertEqual(scan["dispatch_p90"], 5)
         self.assertEqual(scan["sessions_over_20"], 0)
         self.assertEqual(sum(n for _, n in scan["agents"]), 6)  # 各 session 加總等於 agents 總和
+        self.assertIsNone(scan["harness_edit_pct"])  # 沒有改檔紀錄 = 無資料
+
+    def test_harness_edit_pct(self):
+        rows = []
+        for path in [usage_scan.ROOT + "\\hooks\\a.py"] + ["C:\\work\\b.py"] * 3 + [""]:
+            row = tool_use("Edit")
+            row["message"]["content"][0]["input"] = {"file_path": path}
+            rows.append(row)
+        write_jsonl(os.path.join(self.proj, "s1.jsonl"), rows)
+        out = os.path.join(self.tmp, "scan.json")
+        argv = ["usage_scan.py", "--projects-dir", self.pdir, "--json", out]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+            usage_scan.main()
+        with open(out, encoding="utf8") as f:
+            self.assertEqual(json.load(f)["harness_edit_pct"], 25.0)
 
 
 class TestHealthCheckMain(Base):
@@ -256,6 +320,39 @@ class TestHealthCheckMain(Base):
         self.assertIn("d-open.md, p-open.md", c4)
         self.assertIn("派工分布:平均 2.0、中位數 1、第 90 百分位 5、超過 20 次派工的 session 0 個", md)
         self.assertIn("守衛規則:0 則訊息,明細見 rules-", md)
+
+    def test_c4_also_scans_project_design_dirs(self):
+        with open(os.path.join(self.tmp, "settings.json"), "w", encoding="utf8") as f:
+            f.write("{}")
+        write_jsonl(os.path.join(self.proj, "s1.jsonl"), [tool_use("Read")])
+        self._old_md("designs", "own-open.md")
+        pdesign = os.path.join(self.tmp, "repos", "fleet", "docs", "designs")
+        os.makedirs(pdesign)
+        t = time.time() - 20 * 86400
+        for name, text in (("m1-open.md", "# m1\n狀態:已核准 ・ 日期:2026-12-01\n"),
+                           ("m2-done.md", "# m2\n狀態:已實作 ・ 日期:2026-12-01\n"),
+                           ("brief.md", "# 派工單\n【背景】\n")):
+            p = os.path.join(pdesign, name)
+            with open(p, "w", encoding="utf8") as f:
+                f.write(text)
+            os.utime(p, (t, t))
+        cfg_dir = os.path.join(self.tmp, "scripts", "health")
+        os.makedirs(cfg_dir)
+        with open(os.path.join(cfg_dir, "design_dirs.json"), "w", encoding="utf8") as f:
+            json.dump({"globs": [os.path.join(self.tmp, "repos", "*", "docs", "designs"),
+                                 os.path.join(self.tmp, "docs", "designs")]}, f)
+        out = os.path.join(self.tmp, "out")
+        argv = ["health_check.py", "--no-notify", "--claude-home", self.tmp, "--out-dir", out,
+                "--offline"]
+        with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+            health_check.main()
+        with open(os.path.join(out, "history.jsonl"), encoding="utf8") as f:
+            row = json.loads(f.read().strip())
+        self.assertEqual(row["C4"], 2)  # own-open + fleet/m1-open;自家目錄不重複算,brief 不算
+        report = [n for n in os.listdir(out) if n.endswith(".md") and not n.startswith("rules-")]
+        with open(os.path.join(out, report[0]), encoding="utf8") as f:
+            c4 = next(l for l in f.read().splitlines() if l.startswith("| C4 |"))
+        self.assertIn("own-open.md, fleet/m1-open.md", c4)
 
     def test_rule_audit_failure_marks_r0(self):
         """稽核子行程失敗、逾時或沒寫摘要時健檢照常產出,R0 記 1、R1–R3 無資料。"""

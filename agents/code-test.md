@@ -8,7 +8,7 @@ hooks:
     - matcher: "Write|Edit|NotebookEdit"
       hooks:
         - type: command
-          command: "pwsh -NoProfile -File C:/Users/USER/.claude/hooks/code-test-write-guard.ps1"
+          command: "C:/Users/USER/AppData/Local/Programs/Python/Python312/python.exe -S -X utf8 C:/Users/USER/.claude/hooks/code_test_write_guard.py"
 ---
 ## 沙盒
 - 派工單會給一個沙盒目錄(路徑含 `\code-test-sandbox\`)。你所有的寫入——複製專案、改副本、匯出檔、存輸出——都只准在這裡;Bash/PowerShell 的寫入同樣只准寫沙盒。

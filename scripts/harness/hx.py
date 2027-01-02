@@ -5,6 +5,7 @@
     python scripts/harness/hx.py test [-k 名稱]   跑品質契約的測試,輸出經閘道壓縮
     python scripts/harness/hx.py full            fast + test + 執行期環境檢查
     python scripts/harness/hx.py run -- <指令>   任意指令經輸出閘道
+    python scripts/harness/hx.py prove -- <指令> 證明測試測得到這次修改(改前失敗、改後通過)
     python scripts/harness/hx.py where <符號>    符號 -> path:line + 切片(不用 grep)
     python scripts/harness/hx.py slice <path:line> [-n 3]
     python scripts/harness/hx.py show [N]        列出上次結果第 N 筆之後的問題(每次 ≤15 行)
@@ -413,6 +414,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("full")
     pr = sub.add_parser("run")
     pr.add_argument("rest", nargs=argparse.REMAINDER)
+    pv = sub.add_parser("prove")
+    pv.add_argument("rest", nargs=argparse.REMAINDER)
     pw = sub.add_parser("where")
     pw.add_argument("symbol")
     pw.add_argument("-n", type=int, default=2)
@@ -462,6 +465,16 @@ def main(argv: list[str] | None = None) -> int:
             body = [f"FAIL run rc={o['rc']} {o['ms']:.0f}ms log {o['log']}"] + o["key"][:13]
             print("\n".join(body))
             return 1
+        if a.cmd == "prove":
+            import prove
+            rest = a.rest[1:] if a.rest[:1] == ["--"] else a.rest
+            if not rest:
+                print("usage: hx prove -- <test cmd ...>")
+                return 2
+            code, out = prove.prove(rest, int(cfg.get("test_timeout_s", 180)),
+                                    cfg.get("host_roots", []))
+            print("\n".join(out[:15]))
+            return code
         if a.cmd == "where":
             return cmd_where(cfg, a.symbol, a.n)
         if a.cmd == "slice":

@@ -13,7 +13,10 @@ from __future__ import annotations
 import json
 import re
 import sys
-from typing import Any
+
+TYPE_CHECKING = False  # 型別檢查器會當成 True;執行時不載入 typing(省啟動時間)
+if TYPE_CHECKING:
+    from typing import Any
 
 _I = re.IGNORECASE
 

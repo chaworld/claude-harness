@@ -71,7 +71,7 @@
      "premise": {"type": "none", "why": "使用者語氣偏好"}},
     {"id": "rm-unlock", "guard": "repeat-mistake", "match": [".unlock 是所有對話共用的全域鎖"], "lessons": ["L251", "L253"], "status": "active",
      "premise": {"type": "none", "why": "本機鎖檔的使用規則"}},
-    {"id": "rm-bang", "guard": "repeat-mistake", "match": ["前綴指令含 PowerShell 語法"], "lessons": ["L67", "L80", "L95", "L142"], "status": "active",
+    {"id": "rm-bang", "guard": "repeat-mistake", "match": ["前綴指令含 PowerShell 語法"], "lessons": ["L67", "L80", "L95", "L142"], "status": "retired",
      "premise": {"type": "claude", "verified_version": "2.1.352", "keywords": ["bash mode", "! command", "`!`"]}},
     {"id": "sg-stdin", "guard": "stdin-guard", "match": ["[stdin-guard]"], "lessons": ["L313", "L315"], "status": "active",
      "premise": {"type": "claude", "verified_version": "2.1.352", "keywords": ["stdin"]}},

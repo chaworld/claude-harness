@@ -2,9 +2,13 @@
 用法: python -X utf8 health_check.py [--days 30] [--no-notify] [--out-dir DIR]
       [--claude-home DIR] [--projects-dir DIR] [--proposals-dir DIR] [--designs-dir DIR]
 輸出: 預設 C:\\Users\\USER\\.claude\\docs\\metrics\\health\\<日期>.md 與 history.jsonl(趨勢)
+C4 另掃各專案的 docs\\designs(目錄樣式在 <claude-home>\\scripts\\health\\design_dirs.json)。
 只讀 .claude 設定;唯一寫入:報告目錄。不會修改或刪除任何設定、skill、hook。
 """
-import argparse, datetime, glob, json, os, re, subprocess, sys, time
+import argparse, datetime, glob, json, os, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
+
+import repeat_failures
 
 ROOT = r"C:\Users\USER\.claude"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,13 +26,16 @@ def lines(p: str) -> int:
         return 0
     return sum(1 for _ in open(p, encoding="utf8", errors="ignore"))
 
-def stale_proposal_files(dirs: list[str], now: float | None = None, days: int = 14) -> list[str]:
+def stale_proposal_files(dirs: list[str], now: float | None = None, days: int = 14,
+                         require_status: bool = False) -> list[str]:
     """找出過期未結案的提案檔。
 
     Args:
         dirs: 要掃的目錄清單(只掃各目錄第一層的 *.md;目錄不存在就略過)。
         now: 現在時間的 epoch 秒數;None 表示用系統時間。
         days: 修改時間早於幾天前才算過期。
+        require_status: True 時前 5 行沒有「狀態」二字的檔不算(專案的 docs\\designs
+            也放派工單等非 T8 文件,沒有狀態行就無從判斷是否結案)。
 
     Returns:
         前 5 行不含結案字樣、且已過期的檔名(不含路徑),依檔名排序。
@@ -41,9 +48,39 @@ def stale_proposal_files(dirs: list[str], now: float | None = None, days: int = 
                 continue
             with open(p, encoding="utf8", errors="ignore") as fh:
                 top = "".join(fh.readline() for _ in range(5))
+            if require_status and "狀態" not in top:
+                continue
             if not any(w in top for w in DONE_WORDS):
                 names.append(os.path.basename(p))
     return sorted(names)
+
+
+def project_design_dirs(config_path: str, skip: list[str]) -> list[tuple[str, str]]:
+    """依設定檔的 glob 找出各專案的設計文件目錄。
+
+    Args:
+        config_path: design_dirs.json 路徑,內容為 {"globs": ["<專案根樣式>/docs/designs", ...]};
+            檔案不存在回空清單(測試用的假 claude-home 就沒有這個檔)。
+        skip: 已另外掃過的目錄(例如 .claude 自己的 docs/designs),比對時不分大小寫,避免重複計算。
+
+    Returns:
+        (專案資料夾名稱, 目錄絕對路徑) 清單,依路徑排序、去重。
+    """
+    if not os.path.exists(config_path):
+        return []
+    with open(config_path, encoding="utf8") as fh:
+        globs = json.load(fh).get("globs", [])
+    seen = {os.path.normcase(os.path.abspath(s)) for s in skip}
+    out: list[tuple[str, str]] = []
+    for pattern in globs:
+        for d in glob.glob(pattern):
+            key = os.path.normcase(os.path.abspath(d))
+            if key in seen or not os.path.isdir(d):
+                continue
+            seen.add(key)
+            project = os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(d))))
+            out.append((project, os.path.abspath(d)))
+    return sorted(out, key=lambda x: x[1].lower())
 
 def rule_audit(projects_dir: str, out_dir: str, today: str, offline: bool) -> dict | None:
     """以子行程跑守衛規則稽核(近 7 天),讀回摘要。
@@ -72,6 +109,44 @@ def rule_audit(projects_dir: str, out_dir: str, today: str, offline: bool) -> di
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+def rule_checks(home: str, projects_dir: str, scripts: str) -> list[str]:
+    """跑規則檔檢查、每月清單、對話違規掃描,回傳要放進報告的行。
+
+    Args:
+        home: 要檢查的 .claude 目錄。
+        projects_dir: 對話紀錄目錄。
+        scripts: 檢查腳本所在的 scripts 目錄。
+
+    Returns:
+        每支一個小節;跑不起來的寫明原因,健檢照常產出。
+    """
+    jobs = (("規則檔文字", ["rule_text_lint.py", "--root", home]),
+            ("每月檢查清單", ["monthly_audit.py", "--root", home]),
+            ("近 7 天對話裡的違規", [os.path.join("health", "transcript_rules.py"), "--days", "7",
+                                     "--show", "0", "--projects-dir", projects_dir]))
+
+    def run(args: list[str]) -> str:
+        """跑一支檢查,回傳它印的文字或失敗原因。"""
+        cmd = [sys.executable, "-X", "utf8", os.path.join(scripts, args[0]), *args[1:]]
+        try:
+            done = subprocess.run(cmd, check=False, timeout=300, capture_output=True)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            return f"沒有跑成:{error}"
+        text = done.stdout.decode("utf-8", "replace").strip("\r\n")
+        why = done.stderr.decode("utf-8", "replace")
+        # 這幾支找到違規時結束碼是 1;中途出錯也是 1,要看 stderr 才分得出來
+        if text and done.returncode in (0, 1) and "Traceback" not in why:
+            return text
+        return f"{text}\n沒有跑成(結束碼 {done.returncode}):{why[-300:]}".lstrip("\n")
+
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        outputs = list(pool.map(run, [args for _, args in jobs]))
+    md: list[str] = []
+    for (title, _), text in zip(jobs, outputs):
+        md += [f"### {title}", "", "```text", *text.splitlines(), "```", ""]
+    return md
 
 
 checks = []  # (id, 名稱, 實測, 門檻, 狀態, 建議);實測為 None = 無資料,算 OK
@@ -119,17 +194,8 @@ def main() -> None:
     scan = json.load(open(scan_json, encoding="utf8"))
     audit = rule_audit(projects_dir, OUT, today, a.offline)
 
-    # 2) hooks:每種工具會起幾個程序
+    # 2) hooks
     st = json.load(open(os.path.join(root, "settings.json"), encoding="utf8"))
-    def procs(tool: str) -> int:
-        """回傳該工具每次呼叫會起的 hook 程序數。"""
-        n = 0
-        for ev in ("PreToolUse", "PostToolUse"):
-            for m in st.get("hooks", {}).get(ev, []):
-                if (re.fullmatch(m.get("matcher") or ".*", tool)
-                        or tool in (m.get("matcher") or "").split("|")):
-                    n += sum(1 for h in m["hooks"] if not h.get("if"))
-        return n
     stop_n = sum(len(m["hooks"]) for m in st.get("hooks", {}).get("Stop", []))
 
     # 3) 檔案肥大
@@ -160,8 +226,9 @@ def main() -> None:
     chk("T8", "每 session 派 subagent 數(中位數)", scan.get("dispatch_median"),
         TH["subagents_per_session"],
         "多數 session 都在派工:檢查小任務有沒有走 10-dispatch §0.5 快速通道")
-    chk("U1", "每次 Bash 起的 hook 程序數", procs("Bash"), TH["hook_procs_per_bash"],
-        "合併同 matcher 的 pwsh hook")
+    chk("M1", f"{a.days} 天主對話改檔中 harness 的百分比", scan.get("harness_edit_pct"),
+        TH["harness_edit_pct"],
+        "維護 harness 花掉太多:先停新增規則與 hook,只修壞掉的,並刪掉 30 天沒觸發的規則")
     chk("U2", "Stop hook 數", stop_n, TH["stop_hooks"], "Stop 每回合都跑,合併成一支")
     biglogs = {k: v for k, v in logs.items() if v > TH["log_bytes"]}
     chk("D1", "超過門檻的 hook log 數", len(biglogs), 0,
@@ -175,8 +242,14 @@ def main() -> None:
         scan.get("non_sonnet_verifier_dispatches"), TH["non_sonnet_verifier_dispatches"],
         "verifier 一律用 sonnet,派工時不覆寫 model")
     stale = stale_proposal_files([proposals_dir, designs_dir])
-    chk("C4", "過期未結案提案數", len(stale), TH["stale_proposals"],
-        "超過 14 天未結案:執行、併入或撤回:" + ", ".join(stale[:8]))
+    for project, d in project_design_dirs(
+            os.path.join(root, "scripts", "health", "design_dirs.json"),
+            [proposals_dir, designs_dir]):
+        stale += [f"{project}/{n}" for n in stale_proposal_files([d], require_status=True)]
+    more = f"(共 {len(stale)} 份,只列前 8)" if len(stale) > 8 else ""
+    chk("C4", "過期未結案提案與設計文件數", len(stale), TH["stale_proposals"],
+        "超過 14 天狀態沒改成已實作或已結案:已上線就改狀態行,否則執行、併入或撤回"
+        + more + ":" + ", ".join(stale[:8]))
     got = (lambda k: audit.get(k)) if audit else (lambda k: None)
     chk("R0", "守衛規則稽核失敗", 0 if audit else 1, TH["rule_audit_failed"],
         "手動跑 scripts\\health\\rule_audit.py 看錯誤訊息")
@@ -219,7 +292,11 @@ def main() -> None:
            "", f"tokens:cache_read {scan['tokens'].get('cache_read_input_tokens', 0):,}"
                f" / cache_write {scan['tokens'].get('cache_creation_input_tokens', 0):,}"
                f" / output {scan['tokens'].get('output_tokens', 0):,}",
-           "", "> 本報告只量測、不修改。要動 CLAUDE.md、settings.json、agents 屬紅區,照 harness\\40-evolution.md 提案。"]
+           "", f"## 近 {a.days} 天跨對話重犯的錯誤(候選:做成檢查,見 40-evolution §4)", "",
+           *repeat_failures.table(repeat_failures.repeats(projects_dir, a.days), 8),
+           "", "## 規則檔與規則遵守情形", "",
+           *rule_checks(root, projects_dir, os.path.dirname(HERE)),
+           "> 本報告只量測、不修改。要動 CLAUDE.md、settings.json、agents 屬紅區,照 harness\\40-evolution.md 提案。"]
     rp = os.path.join(OUT, f"{today}.md")
     open(rp, "w", encoding="utf8").write("\n".join(md) + "\n")
     os.remove(scan_json)

@@ -36,7 +36,7 @@ prompt 檔內容=驗收清單+被審檔案清單+「不要啟動任何子代理(
 | SetTokenInformation(TokenDefaultDacl) failed: 1344 | 可寫根含 home 根目錄 | 改 -C 到具體目錄 |
 | helper_unknown_error: setup refresh had errors | elevated sandbox ACL 被 Defender 擋 | 確認用了 -p dispatch;仍發生則 BLOCKED 回報 |
 | stream error / 429 | 額度或速率(ChatGPT 5hr 窗) | 不重試,BLOCKED 回報附原文 |
-| The term 'xxx' is not recognized(工具鏈) | sandbox 看不到使用者安裝的程式 | 確認 -p dispatch;必要時在派工單附工具絕對路徑 |
+| The term 'xxx' is not recognized(工具鏈) | sandbox 看不到使用者安裝的程式 | 確認 -p dispatch;仍找不到就在派工單附工具絕對路徑 |
 | `Failed to write file` / `cannot enforce split writable root sets` | 可寫根含 /tmp、$TMPDIR,unelevated sandbox 不支援多個可寫根 | 補上兩個 exclude 參數 |
 ## 回報格式(≤30 行,結論先行)
 - 模式 A:第一行 `已實作,待驗收` 或 `BLOCKED: <一句話>`;改動檔案 path:line 清單;codex 回報原文摘要;耗時與重試次數;風險/未盡事項。

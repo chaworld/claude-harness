@@ -6,10 +6,7 @@ STATUS: final
 
 ## 1. 給接手模型:30 秒上手
 
-1. `C:\Users\USER\.claude\CLAUDE.md` 是路由中心,規則 11 條(harness 內稱「鐵律 N」),照做。
-2. 多步驟任務 → 先讀 `harness\10-dispatch.md`;派工用 `harness\30-templates.md` 的模板**逐字**貼進 Agent prompt。
-3. 完成的定義照 CLAUDE.md 規則 3 分兩種:命中派驗條件的改動,要 verifier 回報 `VERDICT: PASS(n/n)`(20-judgment 表二);其餘改動,要在回覆裡寫出自己跑了什麼、結果如何。
-4. 卡住兩次就停(20-judgment 表一),不要當英雄;問人有標準格式(表三)。
+規則照 CLAUDE.md;另外一條:卡住兩次就停(20-judgment 表一),不要當英雄;問人有標準格式(表三)。
 
 ## 2. 三件使用者沒問、但最關鍵的事
 
@@ -36,7 +33,7 @@ New-Item -ItemType Junction -Path "C:\Users\USER\.claude\projects\<專案目錄�
 ## 4. 使用者每月 5 分鐘 audit(建議每月 1 號,或叫任何 session 照這清單跑)
 
 ```
-[ ] Test-Path 檢查:CLAUDE.md 路由表裡 7 個 harness 檔(00/10/20/30/40/41/90)+ 3 個 agents 檔(scout/verifier/code-test)+ hooks\code-test-write-guard.ps1、hooks\verifier-write-guard.ps1 + skills\web-research\SKILL.md 全存在
+[ ] Test-Path 檢查:CLAUDE.md 路由表裡 7 個 harness 檔(00/10/20/30/40/41/90)+ 3 個 agents 檔(scout/verifier/code-test)+ hooks\code_test_write_guard.py、hooks\verifier_write_guard.py + skills\web-research\SKILL.md 全存在
 [ ] Get-ChildItem C:\Users\USER\.claude\skills → 目錄數 ≈22(2026-11-25 實測 22:6 firecrawl junction + harness 搬出的 web-research/design-review/codex-draw/gpu-host-ops + 其餘使用者 skill);>30 = 有東西復活了
 [ ] settings.json:無 model 鍵(2026-10-19 起,預設模型不由此檔設定)、effortLevel=xhigh、hooks 掛載與 `harness\hook-map.md` 一致(`python -X utf8 C:\Users\USER\.claude\scripts\hook_map.py --check` exit 0)、superpowers/playwright/github 仍 false
 [ ] Playwright CLI:`playwright-cli --version` 印出版本號(全域 npm 套件 `@playwright/cli`,2026-10-19 裝 0.1.22);`C:\Users\USER\.claude\skills\playwright-cli\SKILL.md` 存在
@@ -84,8 +81,8 @@ New-Item -ItemType Junction -Path "C:\Users\USER\.claude\projects\<專案目錄�
 
 - 新檔:`harness\00/10/20/30/40/41/90`、`agents\scout.md`、`agents\verifier.md`、`hooks\harness_guard.py`
 - 改寫:`CLAUDE.md`(v2)、`settings.json`(見下)、`scripts\daily-vault-review-prompt.md`(+蒸餾條款)、vault `MEMORY.md`(5 條)
-- settings 快照(預期值):`model`:settings.json 無此鍵(2026-10-19 實查)、`effortLevel=xhigh`、`enabledPlugins`:superpowers/playwright/github/ponytail=false 或移除,其餘 true、`hooks`:掛載清單不在本檔手寫,以 `harness\hook-map.md` 為準(由 `scripts\hook_map.py` 從 `settings.json` 與 agents 前言產生;不一致時品質關卡失敗)。已刻意卸載(2026-11-13 健檢 D9,`docs\designs\2026-11-13-健檢複審與重建.md`;腳本檔保留,不是漏掛):graphify hook-guard search/read、Stop 的 claim-guard.ps1、SessionStart 的 ASCII echo 提醒。`skillOverrides`:14 個修剪掉的 firecrawl 技能 ="off"(雙保險:junction 復活也不會回到 context;要用回某技能時從 settings 刪掉那行即可)+ 21 個 ="name-only"(16 個 firecrawl 加 test-driven-development、systematic-debugging、paper-slides、doc-distiller、guizang-ppt-skill;只露名稱省 context)
-- 已知取捨:`skipDangerousModePermissionPrompt=true` 保留(使用者選擇);瀏覽器自 2026-10-19 起為二分路由:claude-in-chrome 管「要看畫面」與「要用既有登入」、Playwright CLI 管其他、chrome-devtools 只留 Lighthouse/效能 trace/heap(見 CLAUDE.md 工具環境備忘);2026-10-20 起抓網頁內容一律 firecrawl(Playwright CLI 不再管爬取),`web-research` skill 的研究 agent 的 Bash 白名單只靠派工單合約,沒有技術鎖(見 `skills\web-research\references\security.md` 殘留風險 4)
+- settings 快照(預期值):`model`:settings.json 無此鍵(2026-10-19 實查)、`effortLevel=xhigh`、`enabledPlugins`:superpowers/playwright/github/ponytail/obsidian/andrej-karpathy-skills/code-review/skill-creator=false 或移除,其餘 true、`hooks`:掛載清單不在本檔手寫,以 `harness\hook-map.md` 為準(由 `scripts\hook_map.py` 從 `settings.json` 與 agents 前言產生;不一致時品質關卡失敗)。已刻意卸載(2026-11-13 健檢 D9,`docs\designs\2026-11-13-健檢複審與重建.md`;腳本檔保留,不是漏掛):graphify hook-guard search/read、Stop 的 claim-guard.ps1、SessionStart 的 ASCII echo 提醒。`skillOverrides`:14 個修剪掉的 firecrawl 技能 ="off"(雙保險:junction 復活也不會回到 context;要用回某技能時從 settings 刪掉那行即可)+ 21 個 ="name-only"(16 個 firecrawl 加 test-driven-development、systematic-debugging、paper-slides、doc-distiller、guizang-ppt-skill;只露名稱省 context)
+- 已知取捨:`skipDangerousModePermissionPrompt=true` 保留(使用者選擇);瀏覽器自 2026-10-19 起為二分路由:claude-in-chrome 管「要看畫面」與「要用既有登入」、Playwright CLI 管其他、chrome-devtools 只留 Lighthouse/效能 trace/heap(見 CLAUDE.md「工具路由」);2026-10-20 起抓網頁內容一律 firecrawl(Playwright CLI 不再管爬取),`web-research` skill 的研究 agent 的 Bash 白名單只靠派工單合約,沒有技術鎖(見 `skills\web-research\references\security.md` 殘留風險 4)
 
 ## 7. 未盡事項(接手者從這裡繼續)
 
