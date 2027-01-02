@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "mode": "{{MODE}}<!-- 填寫說明：整份 JSON 不允許註解，所以說明放在這裡。mode 填 tutor 或 reference（整個值換掉，含本註解）；所有 {{...}} 換成實際值。sources 的 key 是來源代號，file 是 source/ 下的相對路徑，pages 是該檔頁數整數（用 pdf_dump 的 summary.json 取得）；chapters 把每個章節檔對到來源代號；citation_format 的 {chapter} 與 {page} 是 lint 與 page_check 認得的單括號變數，不要改成雙括號；reference 模式建議改成（{chapter} p.{page}）。limits 與 banned_terms 通常不用改（banned_terms 用 Unicode 跳脫寫成，解析後就是八個大陸用語，保留即可）；language 非 zh-TW 時 banned_terms 不套用。這份檔是維護設定，模型不讀，可省略（lint 會推斷）。填完不得留下任何 HTML 註解。 -->",
+  "language": "zh-TW",
+  "sources": {
+    "{{SOURCE_ID}}": {"file": "source/{{SOURCE_FILE}}", "pages": 0}
+  },
+  "chapters": {
+    "chapters/{{CHAPTER_FILE}}": "{{SOURCE_ID}}"
+  },
+  "citation_format": "（{chapter} 講義 p.{page}）",
+  "limits": {
+    "skill_body_max_lines": 150,
+    "skill_body_hard_max_lines": 500,
+    "chapter_max_lines": 300,
+    "max_items_per_subsection": 10,
+    "description_max_chars": 1024
+  },
+  "banned_terms": ["\u7db2\u7d61", "\u5354\u8b70", "\u64c1\u585e", "\u6578\u64da\u5305", "\u9ed8\u8a8d", "\u4fe1\u606f", "\u670d\u52d9\u5668", "\u5730\u5740"]
+}

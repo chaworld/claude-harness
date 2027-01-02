@@ -1,0 +1,6 @@
+tokenizers
+huggingface_hub
+math-verify[antlr4_13_2]
+opencc-python-reimplemented
+pandas
+pyarrow

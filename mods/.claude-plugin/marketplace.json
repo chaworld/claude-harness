@@ -1,0 +1,8 @@
+{
+  "name": "local-mods",
+  "description": "本機自製 Claude Code mods",
+  "owner": { "name": "USER" },
+  "plugins": [
+    { "name": "choice-ui", "source": "./choice-ui" }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "name": "choice-ui",
+  "version": "1.0.0",
+  "author": { "name": "USER" },
+  "description": "讓 Claude 需要使用者做決定時改用原生選單(AskUserQuestion)點選,並在模型漏用時補彈選單與推播手機。"
+}

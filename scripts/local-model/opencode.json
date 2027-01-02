@@ -1,0 +1,32 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "local/{env:LOCAL_LLM_MODEL}",
+  "small_model": "local/{env:LOCAL_LLM_MODEL}",
+  "share": "disabled",
+  "autoupdate": false,
+  "provider": {
+    "local": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Local LLM",
+      "options": {
+        "baseURL": "{env:LOCAL_LLM_BASE_URL}",
+        "apiKey": "{env:LOCAL_LLM_API_KEY}"
+      },
+      "models": {
+        "{env:LOCAL_LLM_MODEL}": { "name": "{env:LOCAL_LLM_MODEL}", "tool_call": true }
+      }
+    }
+  },
+  "tools": { "skill": false, "webfetch": false, "question": false },
+  "permission": {
+    "external_directory": "deny",
+    "edit": "allow",
+    "bash": {
+      "*": "allow",
+      "git push*": "deny",
+      "git commit*": "deny",
+      "git reset --hard*": "deny",
+      "rm -rf *": "deny"
+    }
+  }
+}
